@@ -15,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fa" dir="rtl" className="h-full" suppressHydrationWarning>
-      <body className="min-h-full font-sans antialiased" suppressHydrationWarning>
+      <body className="h-full overflow-hidden font-sans antialiased" suppressHydrationWarning>
         {children}
       </body>
     </html>

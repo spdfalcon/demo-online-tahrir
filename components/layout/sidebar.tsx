@@ -2,28 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes,
   Building2,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   CircleCheck,
   ClipboardList,
-  Compass,
   Contact,
   Home,
   Package,
-  PanelRightClose,
-  PanelRightOpen,
   Plug,
   Receipt,
   Search,
@@ -38,11 +26,14 @@ import {
   Bell,
   Radio,
   X,
+  Compass,
+  MonitorSmartphone,
+  Sparkles,
 } from "lucide-react";
 import { navigation, type NavItem } from "@/lib/constants/nav";
 import { cn } from "@/lib/utils/cn";
 
-const icons: Record<string, ComponentType<{ className?: string }>> = {
+const icons: Record<string, React.ComponentType<{ className?: string }>> = {
   خانه: Home,
   "مدیریت کاربران": Users,
   مخاطبین: Contact,
@@ -66,20 +57,20 @@ const icons: Record<string, ComponentType<{ className?: string }>> = {
 
 type NavSection = {
   id: string;
-  label: string | null;
+  label: string;
   labels: string[];
 };
 
 const sections: NavSection[] = [
-  { id: "home", label: null, labels: ["خانه"] },
   {
-    id: "ops",
+    id: "daily",
     label: "عملیات روزانه",
     labels: [
-      "مخاطبین",
-      "کالاها",
-      "خریدها",
+      "خانه",
       "فروش‌ها",
+      "خریدها",
+      "کالاها",
+      "مخاطبین",
       "انتقال موجودی",
       "تعدیل موجودی",
       "انبارگردانی",
@@ -91,18 +82,16 @@ const sections: NavSection[] = [
     labels: ["هزینه‌ها", "خزانه", "گزارشات"],
   },
   {
-    id: "people",
-    label: "افراد و ارتباط",
-    labels: ["مدیریت کاربران", "ارتباط با مشتری (CRM)", "منابع انسانی"],
+    id: "growth",
+    label: "رشد و پشتیبانی",
+    labels: ["ارتباط با مشتری (CRM)", "منابع انسانی", "ضروریات"],
   },
   {
     id: "system",
     label: "سیستم",
-    labels: ["الگوهای اعلان", "تنظیمات", "ضروریات", "وب سرویس"],
+    labels: ["مدیریت کاربران", "تنظیمات", "الگوهای اعلان", "وب سرویس"],
   },
 ];
-
-const COLLAPSE_KEY = "ot-sidebar-collapsed";
 
 function pathMatches(href: string, pathname: string) {
   const clean = href.split("?")[0];
@@ -114,26 +103,16 @@ function isGroupActive(item: NavItem, pathname: string) {
   return item.children?.some((child) => pathMatches(child.href, pathname));
 }
 
-function normalizeQuery(value: string) {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("fa");
-}
-
-function itemMatchesQuery(item: NavItem, query: string) {
-  if (!query) return true;
-  if (normalizeQuery(item.label).includes(query)) return true;
-  return (
-    item.children?.some((child) =>
-      normalizeQuery(child.label).includes(query),
-    ) ?? false
-  );
-}
-
-function filteredChildren(item: NavItem, query: string) {
-  if (!query || !item.children) return item.children ?? [];
-  if (normalizeQuery(item.label).includes(query)) return item.children;
-  return item.children.filter((child) =>
-    normalizeQuery(child.label).includes(query),
-  );
+function filterNavItem(item: NavItem, query: string): NavItem | null {
+  if (!query.trim()) return item;
+  const q = query.trim();
+  if (!item.children) {
+    return item.label.includes(q) ? item : null;
+  }
+  if (item.label.includes(q)) return item;
+  const children = item.children.filter((child) => child.label.includes(q));
+  if (children.length === 0) return null;
+  return { ...item, children };
 }
 
 export function Sidebar({
@@ -144,21 +123,42 @@ export function Sidebar({
   onClose: () => void;
 }) {
   const pathname = usePathname();
-  const searchId = useId();
-  const navRef = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
-  const normalizedQuery = normalizeQuery(query);
 
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* ignore */
+  const filteredNavigation = useMemo(() => {
+    return navigation
+      .map((item) => filterNavItem(item, query))
+      .filter((item): item is NavItem => item !== null);
+  }, [query]);
+
+  const sectioned = useMemo(() => {
+    const byLabel = new Map(filteredNavigation.map((item) => [item.label, item]));
+    const used = new Set<string>();
+    const result = sections
+      .map((section) => {
+        const items = section.labels
+          .map((label) => byLabel.get(label))
+          .filter((item): item is NavItem => Boolean(item));
+        items.forEach((item) => used.add(item.label));
+        return { ...section, items };
+      })
+      .filter((section) => section.items.length > 0);
+
+    const orphans = filteredNavigation.filter((item) => !used.has(item.label));
+    if (orphans.length > 0) {
+      result.push({
+        id: "other",
+        label: "سایر",
+        labels: orphans.map((o) => o.label),
+        items: orphans,
+      });
     }
-  }, []);
+    return result;
+  }, [filteredNavigation]);
 
   useEffect(() => {
     const activeGroups = navigation
@@ -168,31 +168,25 @@ export function Sidebar({
   }, [pathname]);
 
   useEffect(() => {
-    if (!normalizedQuery) return;
-    const matching = navigation
-      .filter(
-        (item) => item.children && itemMatchesQuery(item, normalizedQuery),
-      )
+    if (!query.trim()) return;
+    const matchingGroups = filteredNavigation
+      .filter((item) => item.children?.length)
       .map((item) => item.label);
-    setExpanded((prev) => Array.from(new Set([...prev, ...matching])));
-  }, [normalizedQuery]);
+    setExpanded((prev) => Array.from(new Set([...prev, ...matchingGroups])));
+  }, [query, filteredNavigation]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -204,49 +198,7 @@ export function Sidebar({
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
 
-  const navByLabel = useMemo(() => {
-    const map = new Map(navigation.map((item) => [item.label, item]));
-    return map;
-  }, []);
-
-  const visibleSections = useMemo(() => {
-    return sections
-      .map((section) => ({
-        ...section,
-        items: section.labels
-          .map((label) => navByLabel.get(label))
-          .filter((item): item is NavItem => Boolean(item))
-          .filter((item) => itemMatchesQuery(item, normalizedQuery)),
-      }))
-      .filter((section) => section.items.length > 0);
-  }, [navByLabel, normalizedQuery]);
-
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      if (next) setQuery("");
-      return next;
-    });
-  };
-
   const toggleGroup = (label: string) => {
-    if (collapsed) {
-      setCollapsed(false);
-      try {
-        localStorage.setItem(COLLAPSE_KEY, "0");
-      } catch {
-        /* ignore */
-      }
-      setExpanded((prev) =>
-        prev.includes(label) ? prev : [...prev, label],
-      );
-      return;
-    }
     setExpanded((prev) =>
       prev.includes(label)
         ? prev.filter((item) => item !== label)
@@ -254,363 +206,298 @@ export function Sidebar({
     );
   };
 
-  const gettingStartedActive = pathMatches("/getting-started", pathname);
-
   return (
     <>
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden",
+          "fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden",
           open ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={onClose}
         aria-hidden={!open}
       />
-
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex flex-col border-l border-teal-900/10 bg-[linear-gradient(180deg,#f8fafc_0%,#ffffff_28%,#ffffff_100%)] shadow-xl transition-[width,transform] duration-300 ease-out lg:static lg:shadow-none",
+          "fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-[min(19rem,100vw)] shrink-0 flex-col overflow-hidden border-l border-teal-900/10 bg-[#f7fbfa] shadow-2xl shadow-slate-900/10 transition-transform duration-300 ease-out lg:static lg:h-full lg:max-h-none lg:w-70 lg:translate-x-0 lg:shadow-none",
           "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
-          "motion-reduce:transition-none",
-          collapsed ? "lg:w-19" : "lg:w-72",
-          "w-[min(20rem,100vw)]",
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0",
         )}
-        aria-label="منوی اصلی"
       >
-        <div
-          className={cn(
-            "relative flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3",
-            scrolled && "shadow-[0_1px_0_0_rgba(15,23,42,0.06)]",
-            collapsed && "lg:flex-col lg:justify-center lg:gap-2 lg:py-3 lg:h-auto",
-          )}
-        >
-          <Link
-            href="/"
-            onClick={onClose}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-3 rounded-xl outline-none transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-teal-600/40",
-              collapsed && "lg:flex-none lg:justify-center",
-            )}
-            title="آنلاین تحریر"
-          >
-            <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-sm font-bold text-white shadow-sm shadow-teal-900/20">
+        <div className="relative shrink-0 overflow-hidden border-b border-teal-900/10 px-4 pb-3.5 pt-4">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgba(15,118,110,0.14),transparent_55%),linear-gradient(180deg,#ffffff_0%,#f3faf8_100%)]"
+          />
+          <div className="relative flex items-start gap-3">
+            <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-teal-600 to-teal-800 text-sm font-bold text-white shadow-md shadow-teal-900/20 ring-1 ring-white/30">
               آت
-              <span className="absolute -bottom-0.5 -left-0.5 size-2.5 rounded-full border-2 border-white bg-emerald-400" />
+              <span className="absolute -bottom-0.5 -left-0.5 size-2.5 rounded-full border-2 border-[#f7fbfa] bg-emerald-400" />
             </div>
-            <div
-              className={cn(
-                "min-w-0 transition-opacity duration-200",
-                collapsed && "lg:hidden",
-              )}
-            >
-              <p className="truncate text-sm font-semibold text-slate-900">
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
                 آنلاین تحریر
               </p>
-              <p className="truncate text-[11px] text-slate-500">
-                پنل مدیریت یکپارچه
+              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                پنل مدیریت چندکاناله
               </p>
             </div>
-          </Link>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40 lg:hidden"
+              aria-label="بستن منو"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 lg:hidden"
-            aria-label="بستن منو"
-          >
-            <X className="size-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="hidden size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 lg:inline-flex"
-            aria-label={collapsed ? "باز کردن سایدبار" : "جمع کردن سایدبار"}
-            title={collapsed ? "باز کردن" : "جمع کردن"}
-          >
-            {collapsed ? (
-              <PanelRightOpen className="size-4" />
-            ) : (
-              <PanelRightClose className="size-4" />
-            )}
-          </button>
-        </div>
-
-        <div
-          className={cn(
-            "shrink-0 space-y-2 px-3 pt-3",
-            collapsed && "lg:px-2",
-          )}
-        >
-          <div
-            className={cn(
-              "relative",
-              collapsed && "lg:hidden",
-            )}
-          >
+          <label className="relative mt-3.5 block">
             <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400" />
             <input
-              id={searchId}
-              type="search"
+              ref={searchRef}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="جستجو در منو..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-10 pl-9 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="جستجو در منو…"
+              className="h-10 w-full cursor-text rounded-xl border border-slate-200/90 bg-white/90 pr-10 pl-9 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-600/15"
             />
             {query ? (
               <button
                 type="button"
-                onClick={() => setQuery("")}
-                className="absolute top-1/2 left-2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                className="absolute top-1/2 left-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                 aria-label="پاک کردن جستجو"
               >
                 <X className="size-3.5" />
               </button>
             ) : null}
-          </div>
-
-          <Link
-            href="/getting-started"
-            onClick={onClose}
-            title="شروع سریع"
-            className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
-              gettingStartedActive
-                ? "bg-teal-700 text-white shadow-sm shadow-teal-900/15"
-                : "bg-teal-50/80 text-teal-900 ring-1 ring-teal-700/10 hover:bg-teal-100/80",
-              collapsed && "lg:justify-center lg:px-0",
-            )}
-          >
-            <Compass
-              className={cn(
-                "size-5 shrink-0",
-                gettingStartedActive ? "text-white" : "text-teal-700",
-              )}
-            />
-            <span className={cn("truncate", collapsed && "lg:hidden")}>
-              شروع سریع
-            </span>
-            <ChevronsLeft
-              className={cn(
-                "mr-auto size-4 opacity-60 transition group-hover:-translate-x-0.5",
-                collapsed && "lg:hidden",
-                gettingStartedActive ? "text-teal-100" : "text-teal-700",
-              )}
-            />
-          </Link>
+          </label>
         </div>
+
+        <div
+          className={cn(
+            "pointer-events-none h-px bg-linear-to-l from-transparent via-slate-300/70 to-transparent transition-opacity",
+            scrolled ? "opacity-100" : "opacity-0",
+          )}
+        />
 
         <nav
           ref={navRef}
-          className={cn(
-            "mt-2 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4",
-            collapsed && "lg:px-2",
-          )}
           id="side-bar"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 scrollbar-gutter-stable"
         >
-          {visibleSections.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-3 py-8 text-center">
-              <p className="text-sm font-medium text-slate-700">نتیجه‌ای نبود</p>
+          <Link
+            href="/getting-started"
+            onClick={onClose}
+            className={cn(
+              "group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
+              pathMatches("/getting-started", pathname)
+                ? "bg-teal-700 text-white shadow-md shadow-teal-900/15"
+                : "border border-teal-700/10 bg-linear-to-l from-teal-50 to-white text-teal-900 hover:border-teal-700/20 hover:from-teal-100/80",
+            )}
+          >
+            <span
+              className={cn(
+                "inline-flex size-8 items-center justify-center rounded-lg transition",
+                pathMatches("/getting-started", pathname)
+                  ? "bg-white/15"
+                  : "bg-teal-600/10 text-teal-700 group-hover:bg-teal-600/15",
+              )}
+            >
+              <Sparkles className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1 truncate">شروع سریع</span>
+            <Compass
+              className={cn(
+                "size-4 shrink-0 opacity-70",
+                pathMatches("/getting-started", pathname)
+                  ? "text-teal-100"
+                  : "text-teal-600",
+              )}
+            />
+          </Link>
+
+          {sectioned.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-8 text-center">
+              <p className="text-sm font-medium text-slate-700">موردی یافت نشد</p>
               <p className="mt-1 text-xs text-slate-500">
-                عبارت دیگری برای منو امتحان کنید
+                عبارت دیگری برای جستجو امتحان کنید
               </p>
             </div>
           ) : (
-            visibleSections.map((section) => (
+            sectioned.map((section) => (
               <div key={section.id} className="space-y-1">
-                {section.label ? (
-                  <p
-                    className={cn(
-                      "px-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-400",
-                      collapsed && "lg:px-0 lg:text-center lg:text-[10px]",
-                    )}
-                  >
-                    {collapsed ? (
-                      <span className="hidden lg:inline">•</span>
-                    ) : null}
-                    <span className={cn(collapsed && "lg:hidden")}>
-                      {section.label}
-                    </span>
-                  </p>
-                ) : null}
-
-                {section.items.map((item) => {
-                  const Icon = icons[item.label] ?? Building2;
-
-                  if (!item.children) {
-                    const active = item.href
-                      ? pathMatches(item.href, pathname)
-                      : false;
-                    return (
-                      <Link
-                        key={item.label}
-                        href={item.href ?? "#"}
-                        onClick={onClose}
-                        title={item.label}
-                        className={cn(
-                          "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
-                          active
-                            ? "bg-teal-50 text-teal-900 shadow-sm shadow-teal-900/5"
-                            : "text-slate-600 hover:bg-slate-100/90 hover:text-slate-900",
-                          collapsed && "lg:justify-center lg:px-0",
-                        )}
-                      >
-                        {active ? (
-                          <span className="absolute top-1/2 right-0 h-6 w-0.5 -translate-y-1/2 rounded-full bg-teal-700" />
-                        ) : null}
-                        <Icon
-                          className={cn(
-                            "size-5 shrink-0",
-                            active ? "text-teal-700" : "text-slate-500",
-                          )}
-                        />
-                        <span
-                          className={cn("truncate", collapsed && "lg:hidden")}
-                        >
-                          {item.label}
-                        </span>
-                      </Link>
-                    );
-                  }
-
-                  const openGroup =
-                    expanded.includes(item.label) || Boolean(normalizedQuery);
-                  const groupActive = isGroupActive(item, pathname);
-                  const children = filteredChildren(item, normalizedQuery);
-
-                  return (
-                    <div key={item.label} className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(item.label)}
-                        title={item.label}
-                        aria-expanded={openGroup}
-                        className={cn(
-                          "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
-                          groupActive
-                            ? "bg-slate-100/90 text-slate-900"
-                            : "text-slate-600 hover:bg-slate-100/90 hover:text-slate-900",
-                          collapsed && "lg:justify-center lg:px-0",
-                        )}
-                      >
-                        {groupActive ? (
-                          <span className="absolute top-1/2 right-0 h-6 w-0.5 -translate-y-1/2 rounded-full bg-teal-600/70" />
-                        ) : null}
-                        <Icon
-                          className={cn(
-                            "size-5 shrink-0",
-                            groupActive ? "text-teal-700" : "text-slate-500",
-                          )}
-                        />
-                        <span
-                          className={cn(
-                            "truncate text-right",
-                            collapsed && "lg:hidden",
-                          )}
-                        >
-                          {item.label}
-                        </span>
-                        <ChevronDown
-                          className={cn(
-                            "mr-auto size-4 shrink-0 text-slate-400 transition duration-200",
-                            openGroup && "rotate-180",
-                            collapsed && "lg:hidden",
-                          )}
-                        />
-                      </button>
-
-                      <div
-                        className={cn(
-                          "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-                          openGroup && !collapsed
-                            ? "grid-rows-[1fr]"
-                            : "grid-rows-[0fr]",
-                          collapsed && "lg:hidden",
-                        )}
-                      >
-                        <div className="overflow-hidden">
-                          <div className="relative mt-0.5 mb-1 pr-10">
-                            <div className="absolute top-1 bottom-1 right-[1.35rem] w-px bg-linear-to-b from-slate-200 via-slate-200 to-transparent" />
-                            <div className="space-y-0.5">
-                              {children.map((child) => {
-                                const active = pathMatches(
-                                  child.href,
-                                  pathname,
-                                );
-                                return (
-                                  <Link
-                                    key={`${child.href}-${child.label}`}
-                                    href={child.href}
-                                    onClick={onClose}
-                                    className={cn(
-                                      "relative block truncate rounded-lg px-3 py-2 text-[13px] transition duration-150",
-                                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
-                                      active
-                                        ? "bg-teal-50 font-medium text-teal-800"
-                                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-800",
-                                    )}
-                                  >
-                                    {active ? (
-                                      <span className="absolute top-1/2 right-1.5 size-1.5 -translate-y-1/2 rounded-full bg-teal-600" />
-                                    ) : null}
-                                    {child.label}
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                  {section.label}
+                </p>
+                <div className="space-y-0.5">
+                  {section.items.map((item) => (
+                    <NavNode
+                      key={item.label}
+                      item={item}
+                      pathname={pathname}
+                      expanded={expanded.includes(item.label)}
+                      onToggle={() => toggleGroup(item.label)}
+                      onNavigate={onClose}
+                      forceOpenChildren={Boolean(query.trim())}
+                    />
+                  ))}
+                </div>
               </div>
             ))
           )}
         </nav>
 
-        <div
-          className={cn(
-            "shrink-0 border-t border-slate-200/80 bg-white/90 px-3 py-3 backdrop-blur",
-            collapsed && "lg:px-2",
-          )}
-        >
-          <div
-            className={cn(
-              "flex items-center gap-3 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-slate-200/70",
-              collapsed && "lg:justify-center lg:px-0 lg:py-2.5",
-            )}
+        <div className="shrink-0 border-t border-teal-900/10 bg-white/70 p-3 backdrop-blur-sm">
+          <Link
+            href="/pos/create"
+            onClick={onClose}
+            className="mb-2.5 flex cursor-pointer items-center gap-3 rounded-xl bg-linear-to-l from-teal-800 to-teal-600 px-3 py-2.5 text-sm font-semibold text-white shadow-md shadow-teal-900/20 transition duration-200 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">
-              م
+            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-white/15">
+              <MonitorSmartphone className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1 truncate">باز کردن صندوق</span>
+          </Link>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
+            <div className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
+              مد
             </div>
-            <div className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
-              <p className="truncate text-sm font-medium text-slate-900">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-slate-800">
                 مدیر سیستم
               </p>
-              <p className="truncate text-[11px] text-slate-500">
-                آنلاین تحریر · دمو
-              </p>
+              <p className="truncate text-[11px] text-slate-500">نقش: ادمین</p>
             </div>
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              className={cn(
-                "hidden size-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700 lg:inline-flex",
-                collapsed && "lg:hidden",
-              )}
-              aria-label="جمع کردن سایدبار"
-              title="جمع کردن"
-            >
-              <ChevronsRight className="size-4" />
-            </button>
+            <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
           </div>
         </div>
       </aside>
     </>
+  );
+}
+
+function NavNode({
+  item,
+  pathname,
+  expanded,
+  onToggle,
+  onNavigate,
+  forceOpenChildren,
+}: {
+  item: NavItem;
+  pathname: string;
+  expanded: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+  forceOpenChildren: boolean;
+}) {
+  const Icon = icons[item.label] ?? Building2;
+  const openGroup = expanded || forceOpenChildren;
+
+  if (!item.children) {
+    const active = item.href ? pathMatches(item.href, pathname) : false;
+    return (
+      <Link
+        href={item.href ?? "#"}
+        onClick={onNavigate}
+        className={cn(
+          "group relative flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
+          active
+            ? "bg-white text-teal-800 shadow-sm ring-1 ring-teal-700/15"
+            : "text-slate-600 hover:bg-white/80 hover:text-slate-900",
+        )}
+      >
+        {active ? (
+          <span className="absolute inset-y-2 right-0 w-0.5 rounded-full bg-teal-600" />
+        ) : null}
+        <span
+          className={cn(
+            "inline-flex size-8 items-center justify-center rounded-lg transition",
+            active
+              ? "bg-teal-600/10 text-teal-700"
+              : "bg-transparent text-slate-500 group-hover:bg-slate-100 group-hover:text-slate-700",
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="truncate">{item.label}</span>
+      </Link>
+    );
+  }
+
+  const groupActive = isGroupActive(item, pathname);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={openGroup}
+        className={cn(
+          "group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
+          groupActive
+            ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80"
+            : "text-slate-600 hover:bg-white/80 hover:text-slate-900",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-flex size-8 items-center justify-center rounded-lg transition",
+            groupActive
+              ? "bg-teal-600/10 text-teal-700"
+              : "text-slate-500 group-hover:bg-slate-100 group-hover:text-slate-700",
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-right">{item.label}</span>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-slate-400 transition duration-200",
+            openGroup && "rotate-180 text-slate-600",
+          )}
+        />
+      </button>
+
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 ease-out",
+          openGroup ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="relative mt-1 mb-1.5 space-y-0.5 pr-4 pl-1">
+            <div className="absolute top-1 bottom-1 right-[1.35rem] w-px bg-linear-to-b from-slate-200 via-slate-200 to-transparent" />
+            {item.children.map((child) => {
+              const active = pathMatches(child.href, pathname);
+              return (
+                <Link
+                  key={`${child.href}-${child.label}`}
+                  href={child.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    "relative mr-7 flex cursor-pointer items-center rounded-lg px-3 py-1.5 text-[13px] transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40",
+                    active
+                      ? "bg-teal-600/10 font-medium text-teal-800"
+                      : "text-slate-500 hover:bg-white hover:text-slate-800",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-1/2 right-[-1.05rem] size-1.5 -translate-y-1/2 rounded-full border border-slate-200 bg-white transition",
+                      active && "border-teal-600 bg-teal-600",
+                    )}
+                  />
+                  <span className="truncate">{child.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
