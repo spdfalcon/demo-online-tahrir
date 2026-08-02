@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# آنلاین تحریر — پنل دموی مدیریت یکپارچه
 
-## Getting Started
+دموی استاتیک (Next.js) برای خرده‌فروشی لوازم تحریر چندکاناله: **فروشگاه آنلاین، شعب حضوری، عمده، انبار مرکزی**.
 
-First, run the development server:
+طراحی نزدیک به سیستم‌های ERP خرده‌فروشی فارسی (مثل سیمین)، با برند و دادهٔ «آنلاین تحریر».
+
+## پیش‌نیاز
+
+- Node.js 20+ پیشنهادی
+- npm
+
+## اجرا
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+سپس مرورگر را باز کنید:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+[http://localhost:3000](http://localhost:3000)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### اسکریپت‌ها
 
-## Learn More
+| دستور | توضیح |
+|---|---|
+| `npm run dev` | سرور توسعه |
+| `npm run build` | بیلد تولید |
+| `npm run start` | اجرای بیلد |
+| `npm run lint` | بررسی ESLint |
 
-To learn more about Next.js, take a look at the following resources:
+## ارائه دمو
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- مسیر داخل اپ: [`/getting-started`](http://localhost:3000/getting-started) — میانبر منو + سناریوی ۵ دقیقه‌ای
+- متن کامل روایت: [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md)
+- نقشهٔ پیاده‌سازی: [`ROADMAP.md`](./ROADMAP.md)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### فیلتر سراسری هدر
 
-## Deploy on Vercel
+- **محل:** انبار مرکزی، فروشگاه آنلاین، شعب ونک / اکباتان / شریعتی
+- **کانال:** آنلاین / حضوری / عمده
+- **بازه:** امروز / ۷ روز / این ماه
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+اگر جدولی خالی شد، فیلتر را به «همه محل‌ها / همه کانال‌ها / این ماه» برگردانید.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## ساختار کلی
+
+```text
+app/(dashboard)/     صفحات پنل (App Router)
+app/(pos)/           صندوق تمام‌صفحه بدون سایدبار
+components/          UI ماژول‌ها
+lib/data/            دادهٔ استاتیک دمو
+lib/reports/         رجیستری گزارش‌ها
+lib/workspace/       فیلتر سراسری محل/کانال/تاریخ
+```
+
+## استک
+
+- Next.js 16 (App Router)
+- React 19
+- TypeScript
+- Tailwind CSS 4
+- Recharts
+- Lucide React
+- Vazirmatn (فونت محلی)
+
+## نکته
+
+این پروژه **دموی فرانت‌اند** است؛ ذخیره‌سازی و API واقعی ندارد. فرم‌ها و خروجی Excel/PDF با toast نمایشی تأیید می‌شوند. مستندات وب‌سرویس در `/docs` نیز نمونهٔ Swagger-like استاتیک است.

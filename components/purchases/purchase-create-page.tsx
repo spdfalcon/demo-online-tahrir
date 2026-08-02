@@ -1,0 +1,362 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { PageHeader, HeaderButton } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
+import { locations } from "@/lib/data/locations";
+import { products } from "@/lib/data/products";
+import { suppliers } from "@/lib/data/suppliers";
+import { formatMoney, formatNumber } from "@/lib/utils/format";
+
+type Line = {
+  id: string;
+  productId: string;
+  quantity: number;
+  unitCost: number;
+};
+
+const field =
+  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-teal-600";
+
+export function PurchaseCreatePage() {
+  const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
+  const [locationId, setLocationId] = useState("LOC-WH");
+  const [paymentMethod, setPaymentMethod] = useState("transfer");
+  const [discount, setDiscount] = useState(0);
+  const [taxPercent, setTaxPercent] = useState(9);
+  const [paidAmount, setPaidAmount] = useState(0);
+  const [note, setNote] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+  const [lines, setLines] = useState<Line[]>([
+    {
+      id: "l1",
+      productId: products[0]?.id ?? "",
+      quantity: 10,
+      unitCost: products[0]?.purchasePrice ?? 0,
+    },
+  ]);
+
+  const subtotal = useMemo(
+    () => lines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0),
+    [lines],
+  );
+  const taxable = Math.max(0, subtotal - discount);
+  const taxAmount = Math.round((taxable * taxPercent) / 100);
+  const total = taxable + taxAmount;
+
+  const updateLine = (id: string, patch: Partial<Line>) => {
+    setLines((prev) =>
+      prev.map((line) => {
+        if (line.id !== id) return line;
+        const next = { ...line, ...patch };
+        if (patch.productId) {
+          const product = products.find((item) => item.id === patch.productId);
+          if (product) next.unitCost = product.purchasePrice;
+        }
+        return next;
+      }),
+    );
+  };
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (lines.length === 0) return;
+    setToast("خرید با موفقیت ثبت شد (نمایش دمو)");
+    window.setTimeout(() => setToast(null), 2200);
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="افزودن خرید"
+        description="ثبت فاکتور خرید با اقلام، مالیات، تخفیف و محل دریافت"
+        actions={
+          <HeaderButton href="/purchases" variant="secondary">
+            بازگشت به فهرست
+          </HeaderButton>
+        }
+      />
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Panel title="اطلاعات اصلی">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-slate-600">
+                تأمین‌کننده
+              </span>
+              <select
+                className={field}
+                value={supplierId}
+                onChange={(e) => setSupplierId(e.target.value)}
+                required
+              >
+                {suppliers
+                  .filter((item) => item.status === "active")
+                  .map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.companyName}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-slate-600">
+                محل دریافت
+              </span>
+              <select
+                className={field}
+                value={locationId}
+                onChange={(e) => setLocationId(e.target.value)}
+              >
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-slate-600">
+                روش پرداخت
+              </span>
+              <select
+                className={field}
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+              >
+                <option value="cash">نقد</option>
+                <option value="transfer">حواله بانکی</option>
+                <option value="cheque">چک</option>
+                <option value="credit">نسیه</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-slate-600">
+                تاریخ فاکتور
+              </span>
+              <input className={field} type="date" defaultValue="2026-08-02" />
+            </label>
+          </div>
+        </Panel>
+
+        <Panel
+          title="اقلام خرید"
+          action={
+            <button
+              type="button"
+              onClick={() =>
+                setLines((prev) => [
+                  ...prev,
+                  {
+                    id: `l-${Date.now()}`,
+                    productId: products[0]?.id ?? "",
+                    quantity: 1,
+                    unitCost: products[0]?.purchasePrice ?? 0,
+                  },
+                ])
+              }
+              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+            >
+              <Plus className="size-3.5" />
+              افزودن قلم
+            </button>
+          }
+          bodyClassName="overflow-x-auto p-0"
+        >
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-3 py-2.5 text-right font-medium">کالا</th>
+                <th className="px-3 py-2.5 text-right font-medium">تعداد</th>
+                <th className="px-3 py-2.5 text-right font-medium">فی خرید</th>
+                <th className="px-3 py-2.5 text-right font-medium">جمع</th>
+                <th className="px-3 py-2.5 text-right font-medium"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {lines.map((line) => (
+                <tr key={line.id}>
+                  <td className="px-3 py-2">
+                    <select
+                      className={field}
+                      value={line.productId}
+                      onChange={(e) =>
+                        updateLine(line.id, { productId: e.target.value })
+                      }
+                    >
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={1}
+                      className={field}
+                      value={line.quantity}
+                      onChange={(e) =>
+                        updateLine(line.id, {
+                          quantity: Number(e.target.value) || 1,
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={0}
+                      className={field}
+                      value={line.unitCost}
+                      onChange={(e) =>
+                        updateLine(line.id, {
+                          unitCost: Number(e.target.value) || 0,
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-3 py-2 font-medium tabular-nums text-slate-800">
+                    {formatMoney(line.quantity * line.unitCost, false)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLines((prev) => prev.filter((item) => item.id !== line.id))
+                      }
+                      className="inline-flex size-8 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"
+                      aria-label="حذف قلم"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Panel title="تخفیف، مالیات و پرداخت">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-slate-600">
+                  تخفیف (تومان)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  className={field}
+                  value={discount}
+                  onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-slate-600">
+                  مالیات (٪)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  className={field}
+                  value={taxPercent}
+                  onChange={(e) => setTaxPercent(Number(e.target.value) || 0)}
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="mb-1 block text-xs font-medium text-slate-600">
+                  مبلغ پرداخت‌شده الان
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  className={field}
+                  value={paidAmount}
+                  onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="mb-1 block text-xs font-medium text-slate-600">
+                  یادداشت
+                </span>
+                <textarea
+                  className="min-h-20 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="مثلاً تکمیل موجودی انبار مرکزی"
+                />
+              </label>
+            </div>
+          </Panel>
+
+          <Panel title="جمع‌بندی فاکتور">
+            <div className="space-y-2 text-sm">
+              <Row label="جمع اقلام" value={formatMoney(subtotal)} />
+              <Row label="تخفیف" value={formatMoney(discount)} />
+              <Row
+                label={`مالیات (٪${formatNumber(taxPercent)})`}
+                value={formatMoney(taxAmount)}
+              />
+              <div className="border-t border-slate-100 pt-2">
+                <Row
+                  label="مبلغ قابل پرداخت"
+                  value={formatMoney(total)}
+                  strong
+                />
+              </div>
+              <Row label="پرداخت الان" value={formatMoney(paidAmount)} />
+              <Row
+                label="مانده"
+                value={formatMoney(Math.max(0, total - paidAmount))}
+              />
+              <p className="pt-2 text-xs text-slate-500">
+                {formatNumber(lines.length)} قلم در فاکتور
+              </p>
+            </div>
+          </Panel>
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <HeaderButton href="/purchases" variant="secondary">
+            انصراف
+          </HeaderButton>
+          <HeaderButton type="submit">ثبت خرید</HeaderButton>
+        </div>
+      </form>
+
+      {toast && (
+        <div className="fixed bottom-4 left-4 z-50 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({
+  label,
+  value,
+  strong,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-slate-500">{label}</span>
+      <span
+        className={
+          strong
+            ? "text-base font-semibold tabular-nums text-slate-900"
+            : "tabular-nums text-slate-800"
+        }
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
