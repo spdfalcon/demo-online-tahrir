@@ -96,6 +96,17 @@ export const navigation: NavItem[] = [
     ],
   },
   {
+    label: "تحلیل و کنترل",
+    children: [
+      { label: "فروش تحلیلی", href: "/analytics/reports/sales" },
+      { label: "کالاها (وضعیت)", href: "/analytics/reports/products" },
+      { label: "انبار و ارسال", href: "/analytics/reports/warehouse" },
+      { label: "عملیات فروش", href: "/analytics/ops/sales" },
+      { label: "عملیات کالاها", href: "/analytics/ops/products" },
+      { label: "عملیات انبار", href: "/analytics/ops/warehouse" },
+    ],
+  },
+  {
     label: "گزارشات",
     children: [
       { label: "گزارش سود / زیان", href: "/reports/profit-loss" },
