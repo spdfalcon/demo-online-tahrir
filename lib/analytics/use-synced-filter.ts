@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AnalyticsDatePreset, AnalyticsFilterState } from "@/lib/analytics/types";
-import type { DatePreset } from "@/lib/types";
+import type { Channel, DatePreset } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace/context";
 
 export function workspaceToAnalyticsPreset(
@@ -21,25 +21,32 @@ export function analyticsPresetToWorkspace(
   return "month";
 }
 
+export type SyncedFilterOptions = {
+  /** Force channel for type-A (online-only) pages; skips workspace channel sync. */
+  lockChannel?: Channel;
+  initial?: Partial<AnalyticsFilterState>;
+};
+
 /** Keeps analytics page filters in sync with the global header switcher (both ways). */
-export function useSyncedAnalyticsFilter(
-  initial?: Partial<AnalyticsFilterState>,
-) {
+export function useSyncedAnalyticsFilter(options?: SyncedFilterOptions) {
   const workspace = useWorkspace();
+  const lockChannel = options?.lockChannel;
   const [filter, setFilter] = useState<AnalyticsFilterState>({
     datePreset: workspaceToAnalyticsPreset(workspace.datePreset),
     dateBasis: "payment",
     locationId: workspace.locationId,
-    channel: workspace.channel,
-    ...initial,
+    channel: lockChannel ?? workspace.channel,
+    ...options?.initial,
+    ...(lockChannel ? { channel: lockChannel } : {}),
   });
 
   useEffect(() => {
     setFilter((prev) => {
       const nextPreset = workspaceToAnalyticsPreset(workspace.datePreset);
+      const nextChannel = lockChannel ?? workspace.channel;
       if (
         prev.locationId === workspace.locationId &&
-        prev.channel === workspace.channel &&
+        prev.channel === nextChannel &&
         prev.datePreset === nextPreset
       ) {
         return prev;
@@ -47,25 +54,31 @@ export function useSyncedAnalyticsFilter(
       return {
         ...prev,
         locationId: workspace.locationId,
-        channel: workspace.channel,
+        channel: nextChannel,
         datePreset: nextPreset,
       };
     });
-  }, [workspace.locationId, workspace.channel, workspace.datePreset]);
+  }, [
+    workspace.locationId,
+    workspace.channel,
+    workspace.datePreset,
+    lockChannel,
+  ]);
 
   const onFilterChange = (next: AnalyticsFilterState) => {
-    setFilter(next);
-    if (next.locationId !== workspace.locationId) {
-      workspace.setLocationId(next.locationId);
+    const resolved = lockChannel ? { ...next, channel: lockChannel } : next;
+    setFilter(resolved);
+    if (resolved.locationId !== workspace.locationId) {
+      workspace.setLocationId(resolved.locationId);
     }
-    if (next.channel !== workspace.channel) {
-      workspace.setChannel(next.channel);
+    if (!lockChannel && resolved.channel !== workspace.channel) {
+      workspace.setChannel(resolved.channel);
     }
-    const mapped = analyticsPresetToWorkspace(next.datePreset);
+    const mapped = analyticsPresetToWorkspace(resolved.datePreset);
     if (mapped !== workspace.datePreset) {
       workspace.setDatePreset(mapped);
     }
   };
 
-  return { filter, setFilter, onFilterChange, workspace };
+  return { filter, setFilter, onFilterChange, workspace, lockChannel };
 }

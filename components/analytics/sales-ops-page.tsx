@@ -255,6 +255,9 @@ export function SalesOpsPage() {
             <HeaderButton href="/analytics/reports/sales" variant="secondary">
               گزارش فروش
             </HeaderButton>
+            <HeaderButton href="/analytics/reports/orders" variant="secondary">
+              گزارش سفارشات
+            </HeaderButton>
             <HeaderButton
               variant="secondary"
               onClick={() =>

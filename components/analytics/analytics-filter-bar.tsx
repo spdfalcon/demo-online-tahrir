@@ -1,5 +1,6 @@
 "use client";
 
+import { OnlineOnlyBadge } from "@/components/analytics/online-only-badge";
 import { channelLabels } from "@/lib/data/channels";
 import { locations } from "@/lib/data/locations";
 import type {
@@ -25,18 +26,28 @@ export function AnalyticsFilterBar({
   title = "فیلتر گزارش",
   description = "بازه، مبنای تاریخ، شعبه و کانال روی تمام KPI و نمودارها اثر می‌گذارد",
   showDateBasis = true,
+  showLocation = true,
+  /** Lock channel select (type-A online-only modules). */
+  lockChannel,
+  hideChannel = false,
 }: {
   value: AnalyticsFilterState;
   onChange: (next: AnalyticsFilterState) => void;
   title?: string;
   description?: string;
   showDateBasis?: boolean;
+  showLocation?: boolean;
+  lockChannel?: Channel;
+  hideChannel?: boolean;
 }) {
   const selectClass =
     "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700";
+  const channelLocked = Boolean(lockChannel);
 
   return (
-    <Panel title={title} description={description} bodyClassName="flex flex-wrap gap-2">
+    <Panel title={title} description={description} bodyClassName="flex flex-wrap items-center gap-2">
+      {channelLocked && <OnlineOnlyBadge />}
+
       <select
         className={selectClass}
         value={value.datePreset}
@@ -64,40 +75,60 @@ export function AnalyticsFilterBar({
         </select>
       )}
 
-      <select
-        className={selectClass}
-        value={value.locationId}
-        onChange={(e) =>
-          onChange({
-            ...value,
-            locationId: e.target.value as LocationId | "all",
-          })
-        }
-      >
-        <option value="all">همه شعب</option>
-        {locations
-          .filter((l) => l.id !== "LOC-WH")
-          .map((location) => (
-            <option key={location.id} value={location.id}>
-              {location.name}
-            </option>
-          ))}
-      </select>
+      {showLocation && (
+        <select
+          className={selectClass}
+          value={value.locationId}
+          onChange={(e) =>
+            onChange({
+              ...value,
+              locationId: e.target.value as LocationId | "all",
+            })
+          }
+        >
+          <option value="all">همه شعب</option>
+          {locations
+            .filter((l) => l.id !== "LOC-WH")
+            .map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
+              </option>
+            ))}
+        </select>
+      )}
 
-      <select
-        className={selectClass}
-        value={value.channel}
-        onChange={(e) =>
-          onChange({ ...value, channel: e.target.value as Channel | "all" })
-        }
-      >
-        <option value="all">همه کانال‌ها</option>
-        {(Object.keys(channelLabels) as Channel[]).map((channel) => (
-          <option key={channel} value={channel}>
-            {channelLabels[channel]}
-          </option>
-        ))}
-      </select>
+      {!hideChannel && (
+        <select
+          className={selectClass}
+          value={channelLocked ? lockChannel! : value.channel}
+          disabled={channelLocked}
+          title={
+            channelLocked
+              ? "این گزارش فقط برای فروشگاه آنلاین است"
+              : undefined
+          }
+          onChange={(e) => {
+            if (channelLocked) return;
+            onChange({
+              ...value,
+              channel: e.target.value as Channel | "all",
+            });
+          }}
+        >
+          {channelLocked ? (
+            <option value={lockChannel}>{channelLabels[lockChannel!]}</option>
+          ) : (
+            <>
+              <option value="all">همه کانال‌ها</option>
+              {(Object.keys(channelLabels) as Channel[]).map((channel) => (
+                <option key={channel} value={channel}>
+                  {channelLabels[channel]}
+                </option>
+              ))}
+            </>
+          )}
+        </select>
+      )}
     </Panel>
   );
 }

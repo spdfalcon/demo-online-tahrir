@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo } from "react";
 import { ReportShell } from "@/components/reports/report-shell";
 import { reportMap } from "@/lib/reports/definitions";
@@ -21,15 +22,28 @@ export function ReportPage({ slug }: { slug: string }) {
   }
 
   return (
-    <ReportShell
-      title={report.title}
-      description={report.description}
-      showChannelFilter={report.showChannelFilter}
-      showLocationFilter={report.showLocationFilter}
-      kpis={built.kpis}
-      columns={built.columns}
-      rows={built.rows}
-      chart={built.chart}
-    />
+    <div className="space-y-3">
+      {slug === "profit-loss" && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-3 text-sm text-teal-900">
+          نسخه تحلیلی چندکاناله با آبشار و حاشیه شعبه:{" "}
+          <Link
+            href="/analytics/reports/profit-loss"
+            className="font-medium underline underline-offset-2"
+          >
+            تحلیل و کنترل · سود و زیان
+          </Link>
+        </div>
+      )}
+      <ReportShell
+        title={report.title}
+        description={report.description}
+        showChannelFilter={report.showChannelFilter}
+        showLocationFilter={report.showLocationFilter}
+        kpis={built.kpis}
+        columns={built.columns}
+        rows={built.rows}
+        chart={built.chart}
+      />
+    </div>
   );
 }
