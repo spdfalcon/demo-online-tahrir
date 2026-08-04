@@ -1,4 +1,4 @@
-import type { CustomerGroup } from "@/lib/types";
+import type { CustomerGroup, CustomerGroupId } from "@/lib/types";
 
 export const customerGroups: CustomerGroup[] = [
   {
@@ -9,6 +9,7 @@ export const customerGroups: CustomerGroup[] = [
     targetChannel: "instore",
     memberCount: 0,
     color: "#059669",
+    sellingPriceGroup: "قیمت خرده",
   },
   {
     id: "wholesale",
@@ -18,6 +19,7 @@ export const customerGroups: CustomerGroup[] = [
     targetChannel: "wholesale",
     memberCount: 0,
     color: "#d97706",
+    sellingPriceGroup: "قیمت عمده",
   },
   {
     id: "school",
@@ -27,6 +29,7 @@ export const customerGroups: CustomerGroup[] = [
     targetChannel: "wholesale",
     memberCount: 0,
     color: "#2563eb",
+    sellingPriceGroup: "قیمت مدرسه",
   },
   {
     id: "org",
@@ -36,6 +39,17 @@ export const customerGroups: CustomerGroup[] = [
     targetChannel: "online",
     memberCount: 0,
     color: "#0f766e",
+    sellingPriceGroup: "قیمت سازمانی",
+  },
+  {
+    id: "online",
+    name: "فروشگاه آنلاین",
+    description: "مشتریان ثبت‌نام‌شده از سایت و سفارش وب",
+    defaultDiscount: 0,
+    targetChannel: "online",
+    memberCount: 0,
+    color: "#7c3aed",
+    sellingPriceGroup: "قیمت خرده آنلاین",
   },
 ];
 
@@ -44,5 +58,5 @@ export const customerGroupMap = Object.fromEntries(
 ) as Record<CustomerGroup["id"], CustomerGroup>;
 
 export function getCustomerGroupName(id: CustomerGroup["id"]) {
-  return customerGroupMap[id]?.name ?? id;
+  return customerGroupMap[id as CustomerGroupId]?.name ?? String(id);
 }

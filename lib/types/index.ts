@@ -200,50 +200,94 @@ export type CustomerGroupId =
   | "retail"
   | "wholesale"
   | "school"
-  | "org";
+  | "org"
+  | "online";
 
 export type ContactStatus = "active" | "inactive";
 
+export type PersonType = "individual" | "business";
+
+export type PayTermType = "day" | "month";
+
 export interface CustomerGroup {
-  id: CustomerGroupId;
+  id: CustomerGroupId | string;
   name: string;
   description: string;
+  /** درصد محاسبه / تخفیف پیش‌فرض */
   defaultDiscount: number;
   targetChannel: Channel;
   memberCount: number;
   color: string;
+  /** گروه قیمت فروش (الگوی توربین) */
+  sellingPriceGroup?: string;
 }
 
 export interface Customer {
   id: string;
+  contactCode?: string;
+  personType?: PersonType;
+  prefix?: string;
   name: string;
+  lastName?: string;
+  businessName?: string;
   mobile: string;
+  alternateMobile?: string;
+  landline?: string;
   email?: string;
+  taxCode?: string;
   groupId: CustomerGroupId;
   preferredChannel: Channel;
   registeredLocationId: LocationId;
   nearestLocationId: LocationId;
   city: string;
+  province?: string;
+  address?: string;
+  addressLine2?: string;
+  postalCode?: string;
   totalPurchase: number;
   balance: number;
+  unpaidSalesTotal?: number;
+  unpaidReturnTotal?: number;
+  openingBalance?: number;
+  advanceBalance?: number;
+  creditLimit?: number;
+  payTermType?: PayTermType;
+  payTermPeriod?: number;
+  assignedTo?: string;
   orderCount: number;
   status: ContactStatus;
   createdAt: string;
+  birthDate?: string;
+  source?: string;
+  lifecycle?: string;
   notes?: string;
+  /** تفکیک خرید per کانال (آنلاین + حضوری) */
+  channelBreakdown?: Partial<Record<Channel, number>>;
 }
 
 export interface Supplier {
   id: string;
+  contactCode?: string;
   companyName: string;
   contactName: string;
   mobile: string;
   phone?: string;
+  email?: string;
+  taxCode?: string;
   city: string;
+  province?: string;
+  address?: string;
   category: string;
   purchaseCount: number;
   totalPurchase: number;
+  totalReturn?: number;
   balance: number;
+  openingBalance?: number;
+  advanceBalance?: number;
+  payTermType?: PayTermType;
+  payTermPeriod?: number;
   preferredLocationId: LocationId;
+  assignedTo?: string;
   status: ContactStatus;
   createdAt: string;
   notes?: string;
@@ -525,37 +569,100 @@ export type RoleId =
   | "admin"
   | "branch_manager"
   | "cashier"
+  | "advanced_cashier"
   | "warehouse"
   | "online_support"
+  | "site_staff"
   | "accountant"
-  | "sales_agent";
+  | "sales_agent"
+  | "hr";
 
 export type UserStatus = "active" | "inactive";
 
+export type UserGender = "male" | "female" | "unspecified";
+
+export interface RolePermissionGroup {
+  id: string;
+  label: string;
+  permissions: { id: string; label: string }[];
+}
+
 export interface Role {
-  id: RoleId;
+  id: RoleId | string;
   name: string;
   description: string;
   userCount: number;
+  /** ماژول‌های سطح بالا (نمای خلاصه) */
   permissions: string[];
+  /** دسترسی‌های جزئی شبیه توربین */
+  permissionIds?: string[];
+}
+
+export interface AppUserBank {
+  accountHolder?: string;
+  accountNumber?: string;
+  bankName?: string;
+  bankCode?: string;
+  branch?: string;
+  taxPayerId?: string;
+}
+
+export interface AppUserHrm {
+  department?: string;
+  jobTitle?: string;
+  primaryWorkLocationId?: LocationId | "all";
+  baseSalary?: number;
+  paymentCycle?: "month" | "week" | "day";
+}
+
+export interface AppUserActivity {
+  id: string;
+  at: string;
+  action: string;
+  channel?: Channel | "system";
+  detail?: string;
 }
 
 export interface AppUser {
   id: string;
+  prefix?: string;
   name: string;
+  lastName?: string;
   username: string;
   email?: string;
+  mobile?: string;
+  altPhone?: string;
+  familyPhone?: string;
   roleId: RoleId;
   defaultLocationId: LocationId;
+  /** دسترسی به محل‌ها — مثل توربین */
+  locationIds: LocationId[] | "all";
   accessChannels: Array<Channel | "all">;
   status: UserStatus;
+  allowLogin: boolean;
+  enableServiceStaffPin?: boolean;
+  serviceStaffPin?: string;
+  salesCommissionPercent: number;
+  maxSalesDiscountPercent?: number;
+  allowedContacts: "all" | "selected";
+  gender?: UserGender;
+  maritalStatus?: string;
+  bloodGroup?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  bank?: AppUserBank;
+  hrm?: AppUserHrm;
+  activities?: AppUserActivity[];
   lastLoginAt: string;
+  createdAt: string;
 }
 
 export interface SalesCommissionAgent {
   id: string;
   name: string;
+  email?: string;
   mobile: string;
+  address?: string;
   commissionPercent: number;
   monthSales: number;
   assignedCustomers: number;

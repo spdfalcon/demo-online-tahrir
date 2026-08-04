@@ -52,7 +52,7 @@ export function Modal({
             <X className="size-4" />
           </button>
         </div>
-        <div className="p-4">{children}</div>
+        <div className="max-h-[inherit] overflow-y-auto p-4">{children}</div>
       </div>
     </div>
   );
