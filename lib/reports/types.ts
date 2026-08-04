@@ -1,11 +1,25 @@
 import type { LucideIcon } from "lucide-react";
 import type { Channel, DatePreset, LocationId } from "@/lib/types";
 
+/**
+ * علاوه بر بازه‌های عادی، نسخهٔ «دورهٔ قبل» هر بازه هم تعریف شده تا
+ * بتوان همان گزارش را برای دورهٔ گذشته ساخت و مقایسه نشان داد.
+ */
+export type ReportDatePreset = DatePreset | "prev_today" | "prev_7d" | "prev_month";
+
 export type ReportContext = {
   locationId: LocationId | "all";
   channel: Channel | "all";
-  datePreset: DatePreset;
+  datePreset: ReportDatePreset;
 };
+
+export function previousPreset(preset: DatePreset): ReportDatePreset {
+  return preset === "today"
+    ? "prev_today"
+    : preset === "7d"
+      ? "prev_7d"
+      : "prev_month";
+}
 
 export type ReportColumn = {
   key: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes,
@@ -31,6 +31,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { navigation, type NavItem } from "@/lib/constants/nav";
+import { usePersona } from "@/lib/demo/persona";
 import { cn } from "@/lib/utils/cn";
 
 const icons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -94,14 +95,23 @@ const sections: NavSection[] = [
   },
 ];
 
-function pathMatches(href: string, pathname: string) {
-  const clean = href.split("?")[0];
+/**
+ * چند آیتم منو به یک مسیر با کوئری متفاوت اشاره می‌کنند (مثل مشتریان و
+ * تأمین‌کنندگان روی /contacts). پس کوئری هم باید در تطبیق دیده شود، وگرنه
+ * هر دو هم‌زمان فعال نشان داده می‌شوند.
+ */
+function pathMatches(href: string, pathname: string, search = "") {
+  const [clean, query] = href.split("?");
   if (clean === "/") return pathname === "/";
-  return pathname === clean || pathname.startsWith(`${clean}/`);
+  const pathOk = pathname === clean || pathname.startsWith(`${clean}/`);
+  if (!pathOk) return false;
+  return query ? search === query : true;
 }
 
-function isGroupActive(item: NavItem, pathname: string) {
-  return item.children?.some((child) => pathMatches(child.href, pathname));
+function isGroupActive(item: NavItem, pathname: string, search = "") {
+  return item.children?.some((child) =>
+    pathMatches(child.href, pathname, search),
+  );
 }
 
 function filterNavItem(item: NavItem, query: string): NavItem | null {
@@ -124,6 +134,8 @@ export function Sidebar({
   onClose: () => void;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const { persona, canSee } = usePersona();
   const [expanded, setExpanded] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -132,9 +144,10 @@ export function Sidebar({
 
   const filteredNavigation = useMemo(() => {
     return navigation
+      .filter((item) => canSee(item.label))
       .map((item) => filterNavItem(item, query))
       .filter((item): item is NavItem => item !== null);
-  }, [query]);
+  }, [query, canSee]);
 
   const sectioned = useMemo(() => {
     const byLabel = new Map(filteredNavigation.map((item) => [item.label, item]));
@@ -163,10 +176,10 @@ export function Sidebar({
 
   useEffect(() => {
     const activeGroups = navigation
-      .filter((item) => item.children && isGroupActive(item, pathname))
+      .filter((item) => item.children && isGroupActive(item, pathname, search))
       .map((item) => item.label);
     setExpanded((prev) => Array.from(new Set([...prev, ...activeGroups])));
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!query.trim()) return;
@@ -219,7 +232,8 @@ export function Sidebar({
       />
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-[min(19rem,100vw)] shrink-0 flex-col overflow-hidden border-l border-teal-900/10 bg-[#f7fbfa] shadow-2xl shadow-slate-900/10 transition-transform duration-300 ease-out lg:static lg:h-full lg:max-h-none lg:w-70 lg:translate-x-0 lg:shadow-none",
+          "fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-[min(19rem,100vw)] shrink-0 flex-col overflow-hidden border-l border-teal-900/10 bg-[#f7fbfa] shadow-2xl shadow-slate-900/10 transition-transform duration-300 ease-out lg:static lg:h-full lg:max-h-none lg:w-70 lg:translate-x-0 lg:shadow-none dark:border-white/5 dark:bg-[#101722]",
+          "print:hidden",
           "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0",
         )}
@@ -227,12 +241,12 @@ export function Sidebar({
         <div className="relative shrink-0 overflow-hidden border-b border-teal-900/10 px-4 pb-3.5 pt-4">
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgba(15,118,110,0.14),transparent_55%),linear-gradient(180deg,#ffffff_0%,#f3faf8_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgba(15,118,110,0.14),transparent_55%),linear-gradient(180deg,#ffffff_0%,#f3faf8_100%)] dark:bg-[radial-gradient(120%_80%_at_100%_0%,rgba(45,212,191,0.12),transparent_55%),linear-gradient(180deg,#141c28_0%,#101722_100%)]"
           />
           <div className="relative flex items-start gap-3">
             <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-teal-600 to-teal-800 text-sm font-bold text-white shadow-md shadow-teal-900/20 ring-1 ring-white/30">
               آت
-              <span className="absolute -bottom-0.5 -left-0.5 size-2.5 rounded-full border-2 border-[#f7fbfa] bg-emerald-400" />
+              <span className="absolute -bottom-0.5 -left-0.5 size-2.5 rounded-full border-2 border-[#f7fbfa] bg-emerald-400 dark:border-[#101722]" />
             </div>
             <div className="min-w-0 flex-1 pt-0.5">
               <p className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
@@ -339,6 +353,7 @@ export function Sidebar({
                       key={item.label}
                       item={item}
                       pathname={pathname}
+                      search={search}
                       expanded={expanded.includes(item.label)}
                       onToggle={() => toggleGroup(item.label)}
                       onNavigate={onClose}
@@ -363,14 +378,16 @@ export function Sidebar({
             <span className="min-w-0 flex-1 truncate">باز کردن صندوق</span>
           </Link>
           <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
-            <div className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
-              مد
+            <div className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+              {persona.initials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-800">
-                مدیر سیستم
+                {persona.name}
               </p>
-              <p className="truncate text-[11px] text-slate-500">نقش: ادمین</p>
+              <p className="truncate text-[11px] text-slate-500">
+                {persona.role}
+              </p>
             </div>
             <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
           </div>
@@ -383,6 +400,7 @@ export function Sidebar({
 function NavNode({
   item,
   pathname,
+  search,
   expanded,
   onToggle,
   onNavigate,
@@ -390,6 +408,7 @@ function NavNode({
 }: {
   item: NavItem;
   pathname: string;
+  search: string;
   expanded: boolean;
   onToggle: () => void;
   onNavigate: () => void;
@@ -399,7 +418,9 @@ function NavNode({
   const openGroup = expanded || forceOpenChildren;
 
   if (!item.children) {
-    const active = item.href ? pathMatches(item.href, pathname) : false;
+    const active = item.href
+      ? pathMatches(item.href, pathname, search)
+      : false;
     return (
       <Link
         href={item.href ?? "#"}
@@ -429,7 +450,7 @@ function NavNode({
     );
   }
 
-  const groupActive = isGroupActive(item, pathname);
+  const groupActive = isGroupActive(item, pathname, search);
 
   return (
     <div>
@@ -473,7 +494,7 @@ function NavNode({
           <div className="relative mt-1 mb-1.5 space-y-0.5 pr-4 pl-1">
             <div className="absolute top-1 bottom-1 right-[1.35rem] w-px bg-linear-to-b from-slate-200 via-slate-200 to-transparent" />
             {item.children.map((child) => {
-              const active = pathMatches(child.href, pathname);
+              const active = pathMatches(child.href, pathname, search);
               return (
                 <Link
                   key={`${child.href}-${child.label}`}

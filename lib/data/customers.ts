@@ -1,6 +1,8 @@
+import { generateCustomers } from "@/lib/data/generator";
 import type { Customer } from "@/lib/types";
 
-export const customers: Customer[] = [
+/** مشتریان دست‌چین که در سناریوی دمو نامشان برده می‌شود */
+const curatedCustomers: Customer[] = [
   {
     id: "c1",
     contactCode: "CU0001",
@@ -415,4 +417,10 @@ export const customers: Customer[] = [
     status: "active",
     createdAt: "2025-08-08T09:00:00",
   },
+];
+
+/** پروندهٔ کامل مشتریان دمو = دست‌چین + تولیدشدهٔ قطعی */
+export const customers: Customer[] = [
+  ...curatedCustomers,
+  ...generateCustomers(54, curatedCustomers.length),
 ];

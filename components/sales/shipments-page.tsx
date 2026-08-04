@@ -10,6 +10,7 @@ import { getLocationName } from "@/lib/data/locations";
 import {
   carrierLabels,
   shipmentStatusLabels,
+  shipmentStatusVariant,
   shipments,
 } from "@/lib/data/sale-extras";
 import type { ShipmentStatus } from "@/lib/types";
@@ -20,15 +21,6 @@ import {
   formatNumber,
 } from "@/lib/utils/format";
 
-const statusVariant: Record<
-  ShipmentStatus,
-  "muted" | "warning" | "info" | "success"
-> = {
-  queued: "muted",
-  preparing: "warning",
-  shipped: "info",
-  delivered: "success",
-};
 
 export function ShipmentsPage() {
   const { locationId } = useWorkspace();
@@ -174,7 +166,7 @@ export function ShipmentsPage() {
                     {formatMoney(item.amount, false)}
                   </td>
                   <td className="px-3 py-2.5">
-                    <Badge variant={statusVariant[item.status]}>
+                    <Badge variant={shipmentStatusVariant[item.status]}>
                       {shipmentStatusLabels[item.status]}
                     </Badge>
                   </td>

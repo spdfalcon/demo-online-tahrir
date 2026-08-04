@@ -1,3 +1,5 @@
+import { DemoProviders } from "@/components/layout/demo-providers";
+
 export default function PosLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <DemoProviders>{children}</DemoProviders>;
 }

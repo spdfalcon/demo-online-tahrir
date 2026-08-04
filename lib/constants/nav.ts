@@ -58,6 +58,7 @@ export const navigation: NavItem[] = [
       { label: "پیش‌نویس‌ها", href: "/sells/drafts" },
       { label: "فاکتورهای مظنه", href: "/sells/quotations" },
       { label: "مرجوعی‌ها", href: "/sell-return" },
+      { label: "عملیات سفارش آنلاین", href: "/fulfillment" },
       { label: "محموله‌ها", href: "/shipments" },
       { label: "تخفیفات", href: "/discount" },
       { label: "ورود اطلاعات فروش", href: "/import-sales" },

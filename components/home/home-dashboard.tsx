@@ -13,6 +13,7 @@ import { activities } from "@/lib/data/activities";
 import { openRegisters } from "@/lib/data/pos";
 import { getHomeMetrics } from "@/lib/data/home";
 import { getLocationName } from "@/lib/data/locations";
+import { shipmentStatusLabels as shipmentLabels } from "@/lib/data/sale-extras";
 import { useWorkspace } from "@/lib/workspace/context";
 import {
   formatJalaliDateTime,
@@ -41,12 +42,6 @@ const paymentVariant = {
   pending: "muted",
 } as const;
 
-const shipmentLabels = {
-  queued: "در صف",
-  preparing: "آماده‌سازی",
-  shipped: "ارسال‌شده",
-  delivered: "تحویل",
-} as const;
 
 export function HomeDashboard() {
   const { locationId, channel, datePreset } = useWorkspace();

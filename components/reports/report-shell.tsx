@@ -1,32 +1,36 @@
 "use client";
 
-import { FileDown, FileText } from "lucide-react";
-import { useState } from "react";
+import { useMemo } from "react";
+import { FileDown, Printer, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader, HeaderButton } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatCard } from "@/components/ui/stat-card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { ReportChartPanel } from "@/components/reports/report-chart";
 import { channelLabels } from "@/lib/data/channels";
 import { locations } from "@/lib/data/locations";
-import { datePresetLabel } from "@/lib/reports/filters";
-import type {
-  ReportChart,
-  ReportColumn,
-  ReportKpi,
-} from "@/lib/reports/types";
+import { comparisonLabel, datePresetLabel } from "@/lib/reports/filters";
+import type { ReportChart, ReportColumn, ReportKpi } from "@/lib/reports/types";
 import type { Channel, DatePreset, LocationId } from "@/lib/types";
+import { downloadCsv } from "@/lib/utils/export";
 import { formatMoney, formatNumber, formatPercent } from "@/lib/utils/format";
 import { useWorkspace } from "@/lib/workspace/context";
+import { cn } from "@/lib/utils/cn";
 
-function formatCell(
-  value: string | number,
-  format?: ReportColumn["format"],
-) {
+type Row = Record<string, string | number>;
+
+function formatCell(value: string | number, format?: ReportColumn["format"]) {
   if (format === "money") return formatMoney(Number(value), false);
   if (format === "number") return formatNumber(Number(value));
   if (format === "percent") return formatPercent(Number(value));
   return String(value);
+}
+
+function sumColumn(rows: Row[], key: string) {
+  return rows.reduce((sum, row) => {
+    const value = Number(row[key]);
+    return sum + (Number.isFinite(value) ? value : 0);
+  }, 0);
 }
 
 export function ReportShell({
@@ -38,6 +42,8 @@ export function ReportShell({
   columns,
   rows,
   chart,
+  previousRows,
+  exportName,
 }: {
   title: string;
   description: string;
@@ -45,8 +51,11 @@ export function ReportShell({
   showLocationFilter?: boolean;
   kpis: ReportKpi[];
   columns: ReportColumn[];
-  rows: Array<Record<string, string | number>>;
+  rows: Row[];
   chart?: ReportChart;
+  /** همان گزارش برای دورهٔ قبل — برای نوار مقایسه */
+  previousRows?: Row[];
+  exportName?: string;
 }) {
   const {
     locationId,
@@ -55,13 +64,50 @@ export function ReportShell({
     setLocationId,
     setChannel,
     setDatePreset,
+    locationLocked,
+    channelLocked,
   } = useWorkspace();
-  const [toast, setToast] = useState<string | null>(null);
 
-  const exportToast = (kind: "Excel" | "PDF") => {
-    setToast(`دانلود ${kind} شروع شد`);
-    window.setTimeout(() => setToast(null), 2200);
-  };
+  /** ستون‌های عددی برای مقایسه با دورهٔ قبل */
+  const numericColumns = useMemo(
+    () =>
+      columns.filter(
+        (column) => column.format === "money" || column.format === "number",
+      ),
+    [columns],
+  );
+
+  const comparisons = useMemo(() => {
+    if (!previousRows) return [];
+    return numericColumns.slice(0, 3).map((column) => {
+      const current = sumColumn(rows, column.key);
+      const previous = sumColumn(previousRows, column.key);
+      const delta =
+        previous === 0 ? (current === 0 ? 0 : 100) : ((current - previous) / previous) * 100;
+      return { column, current, previous, delta };
+    });
+  }, [numericColumns, rows, previousRows]);
+
+  const tableColumns = useMemo<DataTableColumn<Row>[]>(
+    () =>
+      columns.map((column) => ({
+        key: column.key,
+        header: column.label,
+        value: (row) => {
+          const raw = row[column.key];
+          if (column.format === "text" || column.format === undefined) {
+            return String(raw ?? "");
+          }
+          return Number(raw) || 0;
+        },
+        cell: (row) => (
+          <span className={column.format === "text" ? "" : "tabular-nums"}>
+            {formatCell(row[column.key] ?? "—", column.format)}
+          </span>
+        ),
+      })),
+    [columns],
+  );
 
   return (
     <div className="space-y-4">
@@ -70,19 +116,24 @@ export function ReportShell({
         description={description}
         actions={
           <>
-            <HeaderButton
-              variant="secondary"
-              onClick={() => exportToast("PDF")}
-            >
-              <FileText className="ml-1.5 size-4" />
-              PDF
+            <HeaderButton variant="secondary" onClick={() => window.print()}>
+              <Printer className="ml-1.5 size-4" />
+              چاپ
             </HeaderButton>
             <HeaderButton
               variant="secondary"
-              onClick={() => exportToast("Excel")}
+              onClick={() =>
+                downloadCsv(
+                  exportName ?? "report",
+                  columns.map((column) => column.label),
+                  rows.map((row) =>
+                    columns.map((column) => row[column.key] ?? ""),
+                  ),
+                )
+              }
             >
               <FileDown className="ml-1.5 size-4" />
-              Excel
+              خروجی CSV
             </HeaderButton>
           </>
         }
@@ -101,10 +152,11 @@ export function ReportShell({
         {showLocationFilter && (
           <select
             value={locationId}
+            disabled={locationLocked}
             onChange={(e) =>
               setLocationId(e.target.value as LocationId | "all")
             }
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm disabled:opacity-60"
           >
             <option value="all">همه محل‌ها</option>
             {locations.map((location) => (
@@ -117,8 +169,9 @@ export function ReportShell({
         {showChannelFilter && (
           <select
             value={channel}
+            disabled={channelLocked}
             onChange={(e) => setChannel(e.target.value as Channel | "all")}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm disabled:opacity-60"
           >
             <option value="all">همه کانال‌ها</option>
             {(Object.keys(channelLabels) as Channel[]).map((key) => (
@@ -148,59 +201,80 @@ export function ReportShell({
         </div>
       )}
 
+      {comparisons.length > 0 && (
+        <Panel
+          title="مقایسه با دورهٔ قبل"
+          description={comparisonLabel(datePreset)}
+          bodyClassName="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {comparisons.map((item) => {
+            const up = item.delta >= 0;
+            return (
+              <div
+                key={item.column.key}
+                className="rounded-xl border border-slate-200 px-3 py-2.5"
+              >
+                <p className="text-xs text-slate-500">
+                  جمع {item.column.label}
+                </p>
+                <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
+                  {formatCell(item.current, item.column.format)}
+                </p>
+                <div className="mt-1 flex items-center gap-1.5 text-xs">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-0.5 font-medium",
+                      up ? "text-emerald-600" : "text-rose-600",
+                    )}
+                  >
+                    {up ? (
+                      <TrendingUp className="size-3.5" />
+                    ) : (
+                      <TrendingDown className="size-3.5" />
+                    )}
+                    {formatPercent(item.delta)}
+                  </span>
+                  <span className="text-slate-400">
+                    دورهٔ قبل: {formatCell(item.previous, item.column.format)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </Panel>
+      )}
+
       {chart && <ReportChartPanel chart={chart} />}
 
       <Panel title="جزئیات" bodyClassName="p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500">
-              <tr>
-                {columns.map((column) => (
-                  <th
-                    key={column.key}
-                    className="px-3 py-2.5 text-right font-medium"
-                  >
-                    {column.label}
-                  </th>
+        <DataTable
+          rows={rows}
+          columns={tableColumns}
+          rowKey={(row) =>
+            String(row[columns[0]?.key ?? ""] ?? Math.random())
+          }
+          searchPlaceholder="جستجو در ردیف‌های گزارش…"
+          exportName={exportName ?? "report"}
+          pageSize={15}
+          emptyTitle="داده‌ای برای این فیلتر نیست"
+          emptyDescription="بازه تاریخ، شعبه یا کانال را تغییر دهید تا ردیف‌های گزارش نمایش داده شوند."
+          footer={
+            numericColumns.length > 0 && rows.length > 0 ? (
+              <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+                {columns.map((column, index) => (
+                  <td key={column.key} className="px-3 py-2.5 text-slate-800">
+                    {index === 0
+                      ? "جمع کل"
+                      : column.format === "money" || column.format === "number"
+                        ? formatCell(sumColumn(rows, column.key), column.format)
+                        : ""}
+                  </td>
                 ))}
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((row, index) => (
-                <tr key={index} className="hover:bg-slate-50/80">
-                  {columns.map((column) => (
-                    <td
-                      key={column.key}
-                      className="px-3 py-2.5 tabular-nums text-slate-700"
-                    >
-                      {formatCell(row[column.key] ?? "—", column.format)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={columns.length}>
-                    <EmptyState
-                      title="داده‌ای برای این فیلتر نیست"
-                      description="بازه تاریخ، شعبه یا کانال را تغییر دهید تا ردیف‌های گزارش نمایش داده شوند."
-                    />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-          {formatNumber(rows.length)} ردیف
-        </p>
+            ) : null
+          }
+        />
       </Panel>
-
-      {toast && (
-        <div className="fixed bottom-4 left-4 z-50 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

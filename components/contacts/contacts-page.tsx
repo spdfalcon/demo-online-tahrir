@@ -501,8 +501,13 @@ export function ContactsPage() {
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-500">
                         {customer.contactCode}
                       </td>
-                      <td className="px-3 py-2.5 font-medium text-slate-800">
-                        {customerDisplayName(customer)}
+                      <td className="px-3 py-2.5 font-medium">
+                        <Link
+                          href={`/contacts/${customer.id}`}
+                          className="text-slate-800 hover:text-teal-700 hover:underline"
+                        >
+                          {customerDisplayName(customer)}
+                        </Link>
                       </td>
                       <td className="px-3 py-2.5 text-slate-600">
                         {customer.businessName ?? "—"}

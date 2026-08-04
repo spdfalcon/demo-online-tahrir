@@ -1,3 +1,5 @@
+import { generateShipments } from "@/lib/data/generator";
+import { sales } from "@/lib/data/sales";
 import type {
   Discount,
   SaleDocument,
@@ -214,7 +216,8 @@ export const saleReturns: SaleReturn[] = [
   },
 ];
 
-export const shipments: Shipment[] = [
+/** محموله‌های دست‌چین سناریوی دمو */
+const curatedShipments: Shipment[] = [
   {
     id: "sh1",
     orderNo: "WEB-45821",
@@ -316,6 +319,20 @@ export const shipments: Shipment[] = [
     amount: 430_000,
     city: "تهران",
   },
+];
+
+/**
+ * محموله‌های کامل دمو = دست‌چین + یکی به ازای هر فاکتور آنلاین تولیدشده،
+ * تا تابلوی عملیات سفارش با لیست فروش‌ها یکی باشد.
+ */
+export const shipments: Shipment[] = [
+  ...curatedShipments,
+  ...generateShipments(sales).filter(
+    (generated) =>
+      !curatedShipments.some(
+        (curated) => curated.saleInvoiceNo === generated.saleInvoiceNo,
+      ),
+  ),
 ];
 
 export const discounts: Discount[] = [
@@ -455,11 +472,45 @@ export const saleImportRows: SaleImportRow[] = [
 ];
 
 export const shipmentStatusLabels: Record<ShipmentStatus, string> = {
-  queued: "در صف",
-  preparing: "آماده‌سازی",
-  shipped: "ارسال‌شده",
+  queued: "در صف تأیید",
+  preparing: "تأییدشده",
+  picking: "در حال جمع‌آوری",
+  packed: "بسته‌بندی‌شده",
+  shipped: "تحویل به پست",
   delivered: "تحویل‌شده",
+  returned: "مرجوع‌شده",
 };
+
+export const shipmentStatusVariant: Record<
+  ShipmentStatus,
+  "muted" | "warning" | "info" | "success" | "danger"
+> = {
+  queued: "muted",
+  preparing: "warning",
+  picking: "warning",
+  packed: "info",
+  shipped: "info",
+  delivered: "success",
+  returned: "danger",
+};
+
+/** ترتیب مراحل — برای دکمه «مرحله بعد» در تابلوی عملیات */
+export const fulfillmentFlow: ShipmentStatus[] = [
+  "queued",
+  "preparing",
+  "picking",
+  "packed",
+  "shipped",
+  "delivered",
+];
+
+export function nextFulfillmentStage(
+  status: ShipmentStatus,
+): ShipmentStatus | null {
+  const index = fulfillmentFlow.indexOf(status);
+  if (index < 0 || index === fulfillmentFlow.length - 1) return null;
+  return fulfillmentFlow[index + 1];
+}
 
 export const carrierLabels: Record<ShipmentCarrier, string> = {
   post: "پست",

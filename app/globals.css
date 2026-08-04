@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
+/* حالت تاریک با data-theme روی <html> کنترل می‌شود، نه با prefers-color-scheme */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --background: #f1f5f9;
   --foreground: #0f172a;
+  --canvas: #f1f5f9;
   --brand: #0f766e;
   --brand-soft: #ccfbf1;
   --surface: #ffffff;
@@ -13,7 +17,161 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
   --font-sans: var(--font-vazirmatn);
+}
+
+/* ---------------------------------------------------------------
+   تم تاریک
+   کل پنل با پالت اسلیت روشن نوشته شده است. به‌جای بازنویسی هزاران
+   کلاس، همان متغیرهای رنگ Tailwind را وارونه می‌کنیم و فقط چند
+   ابزار پس‌زمینه‌ای که با وارونگی خراب می‌شوند را دستی اصلاح می‌کنیم.
+   --------------------------------------------------------------- */
+[data-theme="dark"] {
+  --background: #0b0f16;
+  --foreground: #eef2f8;
+  --canvas: #080c12;
+  --surface: #161d29;
+  --border: #2b3648;
+  --brand-soft: #123f3a;
+
+  --color-slate-50: #1b2331;
+  --color-slate-100: #202a3a;
+  --color-slate-200: #2e3a4d;
+  --color-slate-300: #46536a;
+  --color-slate-400: #7d8899;
+  --color-slate-500: #98a3b4;
+  --color-slate-600: #b4becc;
+  --color-slate-700: #cdd6e2;
+  --color-slate-800: #dfe6f0;
+  --color-slate-900: #eef2f8;
+  --color-slate-950: #f8fafc;
+
+  --color-teal-50: #0e332f;
+  --color-teal-100: #14423c;
+  --color-teal-200: #1a564e;
+  --color-teal-300: #4fd1c5;
+  --color-teal-600: #5eead4;
+  --color-teal-700: #5eead4;
+  --color-teal-800: #99f6e4;
+  --color-teal-900: #ccfbf1;
+
+  --color-emerald-50: #0d2f22;
+  --color-emerald-100: #133f2d;
+  --color-emerald-200: #1a5239;
+  --color-emerald-400: #34d399;
+  --color-emerald-600: #6ee7b7;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+
+  --color-rose-50: #3a1220;
+  --color-rose-100: #4a1728;
+  --color-rose-200: #5f1e34;
+  --color-rose-600: #fda4af;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+
+  --color-amber-50: #3a2a0c;
+  --color-amber-100: #4a3610;
+  --color-amber-200: #5f4515;
+  --color-amber-600: #fcd34d;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+
+  --color-blue-50: #12243f;
+  --color-blue-100: #172e4f;
+  --color-blue-600: #93c5fd;
+  --color-blue-700: #93c5fd;
+  --color-blue-800: #bfdbfe;
+
+  --color-sky-50: #0f2740;
+  --color-sky-200: #1c3f63;
+  --color-sky-600: #7dd3fc;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+
+  --color-violet-50: #241a45;
+  --color-violet-600: #c4b5fd;
+  --color-violet-700: #c4b5fd;
+}
+
+/* سطوحی که با وارونگی پالت معنای‌شان برعکس می‌شد */
+[data-theme="dark"] .bg-white {
+  background-color: var(--surface);
+}
+
+/* نسخه‌های نیمه‌شفافِ سفید — هدر، کادر جستجوی منو، کارت پایین سایدبار و هاورها.
+   این‌ها کلاس جدا هستند و با قانون بالا گرفته نمی‌شوند، پس جداگانه می‌آیند.
+   دقت: bg-white/15 روی دکمه‌های تیل است و باید سفید بماند. */
+[data-theme="dark"] .bg-white\/95 {
+  background-color: color-mix(in oklab, var(--surface) 95%, transparent);
+}
+[data-theme="dark"] .bg-white\/90 {
+  background-color: color-mix(in oklab, var(--surface) 90%, transparent);
+}
+[data-theme="dark"] .bg-white\/70 {
+  background-color: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+[data-theme="dark"] .bg-white\/80,
+[data-theme="dark"] .supports-\[backdrop-filter\]\:bg-white\/80 {
+  background-color: color-mix(in oklab, var(--surface) 80%, transparent);
+}
+[data-theme="dark"] .hover\:bg-white:hover {
+  background-color: var(--surface);
+}
+[data-theme="dark"] .hover\:bg-white\/80:hover {
+  background-color: color-mix(in oklab, var(--surface) 80%, transparent);
+}
+
+/* توقف‌گاه‌های گرادیان: «سفید» و تیل‌های تیره در وارونگی روشن می‌شدند و
+   دکمه‌های «شروع سریع» و «باز کردن صندوق» را ناخوانا می‌کردند. */
+[data-theme="dark"] .to-white {
+  --tw-gradient-to: var(--surface);
+}
+[data-theme="dark"] .from-teal-600 {
+  --tw-gradient-from: #0d9488;
+}
+[data-theme="dark"] .from-teal-700 {
+  --tw-gradient-from: #0f766e;
+}
+[data-theme="dark"] .from-teal-800 {
+  --tw-gradient-from: #115e56;
+}
+[data-theme="dark"] .to-teal-600 {
+  --tw-gradient-to: #0d9488;
+}
+[data-theme="dark"] .to-teal-800 {
+  --tw-gradient-to: #115e56;
+}
+[data-theme="dark"] .to-slate-800 {
+  --tw-gradient-to: #1e293b;
+}
+[data-theme="dark"] .bg-slate-900,
+[data-theme="dark"] .bg-slate-950 {
+  background-color: #070b11;
+}
+[data-theme="dark"] .bg-teal-700,
+[data-theme="dark"] .bg-teal-800,
+[data-theme="dark"] .bg-teal-600 {
+  background-color: #0f766e;
+}
+[data-theme="dark"] .hover\:bg-teal-800:hover {
+  background-color: #115e56;
+}
+[data-theme="dark"] .bg-rose-600,
+[data-theme="dark"] .bg-rose-700 {
+  background-color: #9f1239;
+}
+[data-theme="dark"] .bg-emerald-500,
+[data-theme="dark"] .bg-emerald-600 {
+  background-color: #047857;
+}
+/* input/select با پس‌زمینه سفید پیش‌فرض مرورگر */
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  color-scheme: dark;
 }
 
 body {
@@ -22,7 +180,74 @@ body {
   font-family: var(--font-vazirmatn);
 }
 
+/* بوم اصلی اپ — همیشه یک پله تیره‌تر از کارت‌ها */
+.app-canvas {
+  background-color: var(--canvas);
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
+}
+[data-theme="dark"] * {
+  scrollbar-color: #3b4859 transparent;
+}
+
+/* ---------------------------------------------------------------
+   چاپ — فاکتور، رسید صندوق، برگه پیکینگ و گزارش‌ها
+   --------------------------------------------------------------- */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .no-print,
+  nav.no-print,
+  header.no-print {
+    display: none !important;
+  }
+
+  /* فقط ناحیه نشان‌دار چاپ شود */
+  body:has(.print-area) > * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+
+  .print-break {
+    break-after: page;
+  }
+
+  .print-area .shadow-sm,
+  .print-area .shadow-lg,
+  .print-area .shadow {
+    box-shadow: none !important;
+  }
+}
+
+/* رسید حرارتی ۸۰ میلی‌متری */
+@media print {
+  .receipt-print {
+    width: 72mm;
+    font-size: 11px;
+  }
 }

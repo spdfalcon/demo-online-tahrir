@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Eye,
@@ -21,9 +22,10 @@ import { getLocationName } from "@/lib/data/locations";
 import {
   paymentStatusLabels,
   shipmentStatusLabels,
+  shipmentStatusVariant,
 } from "@/lib/data/sale-extras";
-import { sales } from "@/lib/data/sales";
-import type { Channel, PaymentStatus, Sale, ShipmentStatus } from "@/lib/types";
+import type { Channel, PaymentStatus, Sale } from "@/lib/types";
+import { useDemoStore } from "@/lib/demo/store";
 import { useWorkspace } from "@/lib/workspace/context";
 import {
   formatJalaliShort,
@@ -41,15 +43,6 @@ const paymentVariant: Record<
   pending: "muted",
 };
 
-const shipmentVariant: Record<
-  ShipmentStatus,
-  "muted" | "warning" | "info" | "success"
-> = {
-  queued: "muted",
-  preparing: "warning",
-  shipped: "info",
-  delivered: "success",
-};
 
 export function SellsPage() {
   const { locationId, channel } = useWorkspace();
@@ -58,6 +51,7 @@ export function SellsPage() {
     "all",
   );
   const [selected, setSelected] = useState<Sale | null>(null);
+  const { sales } = useDemoStore();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -75,7 +69,7 @@ export function SellsPage() {
         );
       })
       .sort((a, b) => +new Date(b.date) - +new Date(a.date));
-  }, [locationId, channel, paymentFilter, query]);
+  }, [sales, locationId, channel, paymentFilter, query]);
 
   const stats = useMemo(() => {
     const total = filtered.reduce((sum, sale) => sum + sale.amount, 0);
@@ -181,9 +175,12 @@ export function SellsPage() {
               {filtered.map((sale) => (
                 <tr key={sale.id} className="hover:bg-slate-50/80">
                   <td className="px-3 py-2.5">
-                    <div className="font-medium text-slate-800">
+                    <Link
+                      href={`/sells/${sale.id}`}
+                      className="font-medium text-teal-700 hover:underline"
+                    >
                       {sale.invoiceNo}
-                    </div>
+                    </Link>
                     <div className="text-xs text-slate-500">
                       {formatJalaliShort(sale.date)}
                     </div>
@@ -205,7 +202,7 @@ export function SellsPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     {sale.shipmentStatus ? (
-                      <Badge variant={shipmentVariant[sale.shipmentStatus]}>
+                      <Badge variant={shipmentStatusVariant[sale.shipmentStatus]}>
                         {shipmentStatusLabels[sale.shipmentStatus]}
                       </Badge>
                     ) : (

@@ -1,3 +1,4 @@
+import { generateProducts } from "@/lib/data/generator";
 import type { LocationId, Product, StockByLocation } from "@/lib/types";
 
 function stock(
@@ -19,7 +20,8 @@ export function getProductTotalStock(product: Product) {
   );
 }
 
-export const products: Product[] = [
+/** کالاهای دست‌چین که در سناریوی دمو اسم‌شان برده می‌شود */
+const curatedProducts: Product[] = [
   {
     id: "prd1",
     productCode: "0000001",
@@ -468,4 +470,14 @@ export const products: Product[] = [
     status: "active",
     imageTone: "rose",
   },
+];
+
+/**
+ * کاتالوگ کامل دمو = کالاهای دست‌چین + کالاهای تولیدشدهٔ قطعی.
+ * حجم واقعی‌نما لازم است تا جستجو، صفحه‌بندی، هشدار موجودی و
+ * گزارش‌های کالایی خالی به نظر نرسند.
+ */
+export const products: Product[] = [
+  ...curatedProducts,
+  ...generateProducts(56, curatedProducts.length),
 ];

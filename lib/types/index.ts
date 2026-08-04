@@ -19,7 +19,15 @@ export type DatePreset = "today" | "7d" | "month";
 export type PaymentStatus = "paid" | "partial" | "credit" | "pending";
 
 export type SaleDocKind = "final" | "draft" | "quotation";
-export type ShipmentStatus = "queued" | "preparing" | "shipped" | "delivered";
+/** مراحل عملیات سفارش آنلاین از ثبت تا تحویل */
+export type ShipmentStatus =
+  | "queued"
+  | "preparing"
+  | "picking"
+  | "packed"
+  | "shipped"
+  | "delivered"
+  | "returned";
 export type ShipmentCarrier = "post" | "courier" | "branch_pickup";
 
 export interface Sale {

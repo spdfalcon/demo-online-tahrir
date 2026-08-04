@@ -16,7 +16,8 @@ import { PageHeader, HeaderButton } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatCard } from "@/components/ui/stat-card";
 import { getLocationName } from "@/lib/data/locations";
-import { getSessionTotalSales, posSessions } from "@/lib/data/pos";
+import { getSessionTotalSales } from "@/lib/data/pos";
+import { useDemoStore } from "@/lib/demo/store";
 import type { PosSession, PosSessionStatus } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace/context";
 import {
@@ -28,6 +29,7 @@ import {
 
 export function PosListPage() {
   const { locationId } = useWorkspace();
+  const { posSessions } = useDemoStore();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<PosSessionStatus | "all">("all");
   const [selected, setSelected] = useState<PosSession | null>(null);
@@ -49,7 +51,7 @@ export function PosListPage() {
         );
       })
       .sort((a, b) => +new Date(b.openedAt) - +new Date(a.openedAt));
-  }, [locationId, status, query]);
+  }, [posSessions, locationId, status, query]);
 
   const stats = useMemo(() => {
     const open = filtered.filter((s) => s.status === "open");

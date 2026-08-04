@@ -1,9 +1,13 @@
+import { customers } from "@/lib/data/customers";
+import { generateSales } from "@/lib/data/generator";
+import { products } from "@/lib/data/products";
 import type { Sale } from "@/lib/types";
 
 /** Reference day for the static demo: 2026-08-02 */
 const D = "2026-08-02";
 
-export const sales: Sale[] = [
+/** فاکتورهای دست‌چین که در سناریوی دمو به آن‌ها اشاره می‌شود */
+const curatedSales: Sale[] = [
   {
     id: "s1",
     invoiceNo: "ON-1405-18421",
@@ -279,4 +283,13 @@ export const sales: Sale[] = [
     paymentStatus: "paid",
     shipmentStatus: "preparing",
   },
+];
+
+/**
+ * فاکتورهای کامل دمو = دست‌چین + تولیدشدهٔ قطعی.
+ * بازه‌ها طوری چیده شده که «امروز»، «۷ روز» و «این ماه» هر سه پر باشند.
+ */
+export const sales: Sale[] = [
+  ...curatedSales,
+  ...generateSales(products, customers, 430),
 ];

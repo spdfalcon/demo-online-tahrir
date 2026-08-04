@@ -16,10 +16,9 @@ import { PageHeader, HeaderButton } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatCard } from "@/components/ui/stat-card";
 import { getLocationName, locations } from "@/lib/data/locations";
-import {
-  stockTransferStatusLabels,
-  stockTransfers,
-} from "@/lib/data/stock-transfers";
+import { stockTransferStatusLabels } from "@/lib/data/stock-transfers";
+import { useDemoStore } from "@/lib/demo/store";
+import { useToast } from "@/lib/demo/toast";
 import type { StockTransfer, StockTransferStatus } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace/context";
 import {
@@ -46,6 +45,16 @@ export function StockTransfersPage() {
   const [fromId, setFromId] = useState("all");
   const [toId, setToId] = useState("all");
   const [selected, setSelected] = useState<StockTransfer | null>(null);
+  const { stockTransfers, updateTransfer } = useDemoStore();
+  const toast = useToast();
+
+  /** مرحلهٔ بعدی حواله؛ رسیدن به «تحویل شد» موجودی را واقعاً جابه‌جا می‌کند */
+  const nextStatus = (current: StockTransferStatus): StockTransferStatus | null =>
+    current === "pending"
+      ? "in_transit"
+      : current === "in_transit"
+        ? "received"
+        : null;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -71,7 +80,7 @@ export function StockTransfersPage() {
         );
       })
       .sort((a, b) => +new Date(b.date) - +new Date(a.date));
-  }, [locationId, status, fromId, toId, query]);
+  }, [stockTransfers, locationId, status, fromId, toId, query]);
 
   const stats = useMemo(() => {
     const pending = filtered.filter((item) => item.status === "pending").length;
@@ -342,6 +351,33 @@ export function StockTransfersPage() {
                 </tbody>
               </table>
             </div>
+
+            {nextStatus(selected.status) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = nextStatus(selected.status)!;
+                  updateTransfer(selected.id, {
+                    status: next,
+                    ...(next === "received"
+                      ? { receivedAt: new Date().toISOString() }
+                      : { shippedAt: new Date().toISOString() }),
+                  });
+                  toast.success(
+                    `حواله ${selected.refNo} به «${stockTransferStatusLabels[next]}» رفت`,
+                    next === "received"
+                      ? `موجودی از ${getLocationName(selected.fromLocationId)} به ${getLocationName(selected.toLocationId)} منتقل شد`
+                      : undefined,
+                  );
+                  setSelected({ ...selected, status: next });
+                }}
+                className="h-11 w-full rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+              >
+                {selected.status === "pending"
+                  ? "ارسال حواله به مقصد"
+                  : "تأیید دریافت و انتقال موجودی"}
+              </button>
+            )}
           </div>
         )}
       </Modal>

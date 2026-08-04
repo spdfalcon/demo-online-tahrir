@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { PageHeader, HeaderButton } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
-import { locations } from "@/lib/data/locations";
-import { products } from "@/lib/data/products";
-import type { LocationId, StockTransferStatus } from "@/lib/types";
+import { DEMO_TODAY } from "@/lib/data/home";
+import { getLocationName, locations } from "@/lib/data/locations";
+import { useDemoStore } from "@/lib/demo/store";
+import { useToast } from "@/lib/demo/toast";
+import type { LocationId, StockTransfer, StockTransferStatus } from "@/lib/types";
 import { formatMoney, formatNumber } from "@/lib/utils/format";
 import { stockTransferStatusLabels } from "@/lib/data/stock-transfers";
 
@@ -16,16 +19,29 @@ type Line = {
   quantity: number;
 };
 
+/** شناسه و شمارهٔ حواله بیرون از کامپوننت ساخته می‌شود تا رندر خالص بماند */
+function newTransferId() {
+  return `trf-${Date.now().toString(36)}`;
+}
+
+function newTransferRef() {
+  return `TR-1405-${100 + Math.floor(Math.random() * 900)}`;
+}
+
 const field =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-teal-600";
 
 export function StockTransferCreatePage() {
+  const store = useDemoStore();
+  const toast = useToast();
+  const router = useRouter();
+  const { products } = store;
+
   const [fromLocationId, setFromLocationId] = useState<LocationId>("LOC-WH");
   const [toLocationId, setToLocationId] = useState<LocationId>("LOC-VN");
   const [status, setStatus] = useState<StockTransferStatus>("pending");
   const [createdBy, setCreatedBy] = useState("سارا نوری");
   const [note, setNote] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([
     { id: "l1", productId: products[0]?.id ?? "", quantity: 20 },
   ]);
@@ -44,7 +60,7 @@ export function StockTransferCreatePage() {
           lineTotal: line.quantity * unitCost,
         };
       }),
-    [lines, fromLocationId],
+    [lines, fromLocationId, products],
   );
 
   const totalQuantity = enriched.reduce((sum, line) => sum + line.quantity, 0);
@@ -63,8 +79,39 @@ export function StockTransferCreatePage() {
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (sameLocation || lines.length === 0) return;
-    setToast("حواله انتقال ثبت شد (نمایش دمو)");
-    window.setTimeout(() => setToast(null), 2200);
+
+    const transfer: StockTransfer = {
+      id: newTransferId(),
+      refNo: newTransferRef(),
+      date: DEMO_TODAY,
+      fromLocationId,
+      toLocationId,
+      status,
+      itemCount: enriched.length,
+      totalQuantity,
+      approximateValue,
+      createdBy,
+      note: note || undefined,
+      items: enriched.map((line) => ({
+        productId: line.productId,
+        productName: line.name,
+        sku: line.sku,
+        quantity: line.quantity,
+        unitCost: line.unitCost,
+      })),
+    };
+
+    store.addTransfer(transfer);
+    // اگر حواله همان لحظه «تحویل شد» ثبت شود، موجودی واقعاً جابه‌جا می‌شود
+    if (status === "received") {
+      store.updateTransfer(transfer.id, { status: "received" });
+    }
+
+    toast.success(
+      `حواله ${transfer.refNo} ثبت شد`,
+      `${getLocationName(fromLocationId)} → ${getLocationName(toLocationId)} · ${formatNumber(totalQuantity)} عدد`,
+    );
+    router.push("/stock-transfers");
   };
 
   return (
@@ -295,11 +342,6 @@ export function StockTransferCreatePage() {
         </div>
       </form>
 
-      {toast && (
-        <div className="fixed bottom-4 left-4 z-50 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

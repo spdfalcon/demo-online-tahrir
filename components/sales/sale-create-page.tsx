@@ -1,14 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { PageHeader, HeaderButton } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { channelLabels } from "@/lib/data/channels";
-import { customers } from "@/lib/data/customers";
+import { DEMO_TODAY } from "@/lib/data/home";
 import { locations } from "@/lib/data/locations";
-import { products } from "@/lib/data/products";
-import type { Channel, LocationId } from "@/lib/types";
+import { useDemoStore } from "@/lib/demo/store";
+import { useToast } from "@/lib/demo/toast";
+import type { Channel, LocationId, SaleDocument } from "@/lib/types";
 import { formatMoney, formatNumber } from "@/lib/utils/format";
 
 type Line = {
@@ -18,6 +20,15 @@ type Line = {
   unitPrice: number;
 };
 
+/** ساخت شناسه سند بیرون از رندر تا کامپوننت خالص بماند */
+function newDocumentId() {
+  return `doc-${Date.now().toString(36)}`;
+}
+
+function newDocumentNo(kind: "draft" | "quotation") {
+  return `${kind === "draft" ? "DR" : "QT"}-1405-${100 + Math.floor(Math.random() * 900)}`;
+}
+
 const field =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-teal-600";
 
@@ -26,6 +37,11 @@ export function SaleCreatePage({
 }: {
   defaultStatus?: "final" | "draft" | "quotation";
 }) {
+  const store = useDemoStore();
+  const toast = useToast();
+  const router = useRouter();
+  const { products, customers } = store;
+
   const [channel, setChannel] = useState<Channel>("online");
   const [locationId, setLocationId] = useState<LocationId>("LOC-ON");
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
@@ -33,7 +49,6 @@ export function SaleCreatePage({
   const [taxPercent, setTaxPercent] = useState(9);
   const [paidAmount, setPaidAmount] = useState(0);
   const [note, setNote] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([
     {
       id: "l1",
@@ -93,8 +108,62 @@ export function SaleCreatePage({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          setToast("فروش با موفقیت ثبت شد (نمایش دمو)");
-          window.setTimeout(() => setToast(null), 2200);
+          const customer = customers.find((item) => item.id === customerId);
+          const customerName = customer
+            ? (customer.businessName ??
+              `${customer.name} ${customer.lastName ?? ""}`.trim())
+            : "مشتری متفرقه";
+
+          if (defaultStatus === "final") {
+            const sale = store.recordSale({
+              channel,
+              locationId,
+              customerId,
+              customerName,
+              lines: lines.map((line) => ({
+                productId: line.productId,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+              })),
+              discount,
+              paymentStatus:
+                paidAmount >= total
+                  ? "paid"
+                  : paidAmount > 0
+                    ? "partial"
+                    : "credit",
+              payment: { cash: paidAmount, credit: Math.max(0, total - paidAmount) },
+              note,
+            });
+            toast.success(
+              `فاکتور ${sale.invoiceNo} ثبت شد`,
+              channel === "online"
+                ? "سفارش در تابلوی عملیات آنلاین قرار گرفت"
+                : formatMoney(total),
+            );
+            router.push(`/sells/${sale.id}`);
+            return;
+          }
+
+          // پیش‌نویس و مظنه فقط سند می‌شوند و موجودی را کم نمی‌کنند
+          const doc: SaleDocument = {
+            id: newDocumentId(),
+            invoiceNo: newDocumentNo(defaultStatus),
+            date: DEMO_TODAY,
+            customer: customerName,
+            channel,
+            locationId,
+            amount: total,
+            itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
+            kind: defaultStatus,
+            note: note || undefined,
+          };
+          store.saveSaleDocument(doc);
+          toast.success(
+            defaultStatus === "draft" ? "پیش‌نویس ذخیره شد" : "فاکتور مظنه ذخیره شد",
+            doc.invoiceNo,
+          );
+          router.push(defaultStatus === "draft" ? "/sells/drafts" : "/sells/quotations");
         }}
       >
         <Panel title="اطلاعات اصلی">
@@ -348,11 +417,6 @@ export function SaleCreatePage({
         </div>
       </form>
 
-      {toast && (
-        <div className="fixed bottom-4 left-4 z-50 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

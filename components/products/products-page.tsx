@@ -503,7 +503,12 @@ export function ProductsPage() {
                       {toPersianDigits(product.productCode ?? "—")}
                     </td>
                     <td className="px-3 py-2.5">
-                      <div className="font-medium text-slate-800">{product.name}</div>
+                      <Link
+                        href={`/products/${product.id}`}
+                        className="font-medium text-slate-800 hover:text-teal-700 hover:underline"
+                      >
+                        {product.name}
+                      </Link>
                       {product.variationLabel && (
                         <div className="text-xs text-slate-500">
                           {product.variationLabel}
