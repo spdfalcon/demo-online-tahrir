@@ -1,7 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader, HeaderButton } from "@/components/ui/page-header";
@@ -25,7 +32,7 @@ type CatalogRow = {
 export function CatalogManager<T extends CatalogRow>({
   title,
   description,
-  rows,
+  rows: initialRows,
   columns,
   searchKeys,
   createLabel = "افزودن",
@@ -37,10 +44,18 @@ export function CatalogManager<T extends CatalogRow>({
   searchKeys: Array<keyof T & string>;
   createLabel?: string;
 }) {
+  const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"closed" | "create" | "edit">("closed");
   const [draftName, setDraftName] = useState("");
+  const [editing, setEditing] = useState<T | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<T | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2200);
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,6 +71,63 @@ export function CatalogManager<T extends CatalogRow>({
 
   const activeCount = rows.filter((row) => row.status !== "inactive").length;
 
+  const openCreate = () => {
+    setDraftName("");
+    setEditing(null);
+    setMode("create");
+  };
+
+  const openEdit = (row: T) => {
+    setDraftName(row.name);
+    setEditing(row);
+    setMode("edit");
+  };
+
+  const save = () => {
+    if (!draftName.trim()) {
+      showToast("نام الزامی است");
+      return;
+    }
+    if (mode === "create") {
+      const newRow = {
+        id: `cat-${Date.now()}`,
+        name: draftName.trim(),
+        status: "active",
+      } as T;
+      setRows((prev) => [newRow, ...prev]);
+      showToast("با موفقیت ثبت شد");
+    } else if (editing) {
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === editing.id ? { ...item, name: draftName.trim() } : item,
+        ),
+      );
+      showToast("تغییرات ذخیره شد");
+    }
+    setMode("closed");
+    setEditing(null);
+    setDraftName("");
+  };
+
+  const deleteRow = (row: T) => {
+    setRows((prev) => prev.filter((item) => item.id !== row.id));
+    setConfirmDelete(null);
+    showToast("حذف شد");
+  };
+
+  const toggleStatus = (row: T) => {
+    setRows((prev) =>
+      prev.map((item) =>
+        item.id === row.id
+          ? {
+              ...item,
+              status: item.status === "inactive" ? "active" : "inactive",
+            }
+          : item,
+      ),
+    );
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -63,10 +135,24 @@ export function CatalogManager<T extends CatalogRow>({
         description={description}
         actions={
           <>
+            <HeaderButton
+              variant="secondary"
+              onClick={() => showToast("خروجی CSV آماده شد (دمو)")}
+            >
+              <FileText className="ml-1.5 size-4" />
+              CSV
+            </HeaderButton>
+            <HeaderButton
+              variant="secondary"
+              onClick={() => showToast("خروجی Excel آماده شد (دمو)")}
+            >
+              <FileSpreadsheet className="ml-1.5 size-4" />
+              Excel
+            </HeaderButton>
             <HeaderButton href="/products" variant="secondary">
               بازگشت به کالاها
             </HeaderButton>
-            <HeaderButton onClick={() => setOpen(true)}>
+            <HeaderButton onClick={openCreate}>
               <Plus className="ml-1.5 size-4" />
               {createLabel}
             </HeaderButton>
@@ -113,6 +199,7 @@ export function CatalogManager<T extends CatalogRow>({
                   </th>
                 ))}
                 <th className="px-3 py-2.5 text-right font-medium">وضعیت</th>
+                <th className="px-3 py-2.5 text-right font-medium">عملیات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -124,18 +211,42 @@ export function CatalogManager<T extends CatalogRow>({
                     </td>
                   ))}
                   <td className="px-3 py-2.5">
-                    <Badge
-                      variant={row.status === "inactive" ? "muted" : "success"}
-                    >
-                      {row.status === "inactive" ? "غیرفعال" : "فعال"}
-                    </Badge>
+                    <button type="button" onClick={() => toggleStatus(row)}>
+                      <Badge
+                        variant={
+                          row.status === "inactive" ? "muted" : "success"
+                        }
+                      >
+                        {row.status === "inactive" ? "غیرفعال" : "فعال"}
+                      </Badge>
+                    </button>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(row)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                      >
+                        <Pencil className="size-3.5" />
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(row)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      >
+                        <Trash2 className="size-3.5" />
+                        حذف
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={columns.length + 1}
+                    colSpan={columns.length + 2}
                     className="px-3 py-12 text-center text-slate-500"
                   >
                     موردی یافت نشد.
@@ -145,9 +256,16 @@ export function CatalogManager<T extends CatalogRow>({
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-slate-500">
+          نمایش {formatNumber(filtered.length)} از {formatNumber(rows.length)}
+        </p>
       </Panel>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={createLabel}>
+      <Modal
+        open={mode !== "closed"}
+        onClose={() => setMode("closed")}
+        title={mode === "edit" ? "ویرایش" : createLabel}
+      >
         <div className="space-y-3">
           <label className="block space-y-1 text-sm">
             <span className="text-slate-600">نام</span>
@@ -155,25 +273,41 @@ export function CatalogManager<T extends CatalogRow>({
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               className="h-9 w-full rounded-lg border border-slate-200 px-3 outline-none focus:border-teal-600"
-              placeholder="نام جدید"
+              placeholder="نام"
             />
           </label>
           <div className="flex justify-end gap-2">
-            <HeaderButton variant="secondary" onClick={() => setOpen(false)}>
+            <HeaderButton variant="secondary" onClick={() => setMode("closed")}>
               انصراف
             </HeaderButton>
-            <HeaderButton
-              onClick={() => {
-                setOpen(false);
-                setDraftName("");
-                setToast("با موفقیت ثبت شد (نمایش دمو)");
-                window.setTimeout(() => setToast(null), 2000);
-              }}
-            >
-              ذخیره
-            </HeaderButton>
+            <HeaderButton onClick={save}>ذخیره</HeaderButton>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title="تأیید حذف"
+      >
+        {confirmDelete && (
+          <div className="space-y-4 text-sm">
+            <p className="text-slate-700">
+              آیا از حذف «{confirmDelete.name}» مطمئن هستید؟
+            </p>
+            <div className="flex justify-end gap-2">
+              <HeaderButton
+                variant="secondary"
+                onClick={() => setConfirmDelete(null)}
+              >
+                انصراف
+              </HeaderButton>
+              <HeaderButton onClick={() => deleteRow(confirmDelete)}>
+                حذف
+              </HeaderButton>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {toast && (

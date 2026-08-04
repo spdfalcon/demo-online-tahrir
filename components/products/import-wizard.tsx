@@ -17,6 +17,42 @@ import type { OpeningStockImportRow, ProductImportRow } from "@/lib/types";
 
 type Step = 1 | 2 | 3;
 
+const productImportColumns = [
+  { no: 1, name: "نام کالا", required: true, hint: "" },
+  { no: 2, name: "SKU", required: true, hint: "یکتا" },
+  { no: 3, name: "بارکد", required: false, hint: "" },
+  { no: 4, name: "نوع بارکد", required: false, hint: "EAN13 / CODE128" },
+  { no: 5, name: "برند", required: false, hint: "نام برند" },
+  { no: 6, name: "دسته", required: false, hint: "" },
+  { no: 7, name: "زیردسته", required: false, hint: "" },
+  { no: 8, name: "واحد", required: true, hint: "عدد / بسته / ..." },
+  { no: 9, name: "نوع کالا", required: false, hint: "single / variable" },
+  { no: 10, name: "قیمت خرید", required: true, hint: "تومان" },
+  { no: 11, name: "قیمت فروش", required: true, hint: "تومان" },
+  { no: 12, name: "قیمت مصرف‌کننده", required: false, hint: "" },
+  { no: 13, name: "مالیات (٪)", required: false, hint: "پیش‌فرض ۹" },
+  { no: 14, name: "گروه قیمت", required: false, hint: "" },
+  { no: 15, name: "کد کالا", required: false, hint: "خالی = خودکار" },
+  { no: 16, name: "حداقل موجودی", required: false, hint: "" },
+  { no: 17, name: "مدیریت موجودی", required: false, hint: "1=بله · 0=خیر" },
+  { no: 18, name: "غیرقابل فروش", required: false, hint: "1=بله" },
+  { no: 19, name: "فروش آنلاین", required: false, hint: "1=بله" },
+  { no: 20, name: "توضیحات", required: false, hint: "" },
+  { no: 21, name: "محل LOC-WH", required: false, hint: "موجودی انبار" },
+  { no: 22, name: "محل LOC-ON", required: false, hint: "فروشگاه آنلاین" },
+  { no: 23, name: "محل LOC-VN", required: false, hint: "شعبه ونک" },
+  { no: 24, name: "محل LOC-EK", required: false, hint: "شعبه اکباتان" },
+  { no: 25, name: "محل LOC-SH", required: false, hint: "شعبه شریعتی" },
+] as const;
+
+const stockImportColumns = [
+  { no: 1, name: "SKU", required: true, hint: "کد کالا موجود" },
+  { no: 2, name: "نام کالا", required: false, hint: "برای بررسی" },
+  { no: 3, name: "محل", required: true, hint: "LOC-WH · LOC-ON · ..." },
+  { no: 4, name: "تعداد", required: true, hint: "موجودی اول دوره" },
+  { no: 5, name: "قیمت واحد", required: false, hint: "اختیاری" },
+] as const;
+
 export function ProductImportWizard({
   title,
   description,
@@ -36,6 +72,10 @@ export function ProductImportWizard({
   const [fileName, setFileName] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [showInstructions, setShowInstructions] = useState(true);
+
+  const importColumns =
+    mode === "products" ? productImportColumns : stockImportColumns;
 
   const rows = mode === "products" ? productRows ?? [] : stockRows ?? [];
   const validCount = rows.filter((row) => row.valid).length;
@@ -82,6 +122,7 @@ export function ProductImportWizard({
           <button
             type="button"
             onClick={() => {
+              setShowInstructions(false);
               setFileName(sampleFileName);
               setStep(2);
               setConfirmed(false);
@@ -120,6 +161,53 @@ export function ProductImportWizard({
               <FileSpreadsheet className="ml-1.5 size-4" />
               استفاده از نمونه دمو
             </button>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white">
+            <button
+              type="button"
+              onClick={() => setShowInstructions((v) => !v)}
+              className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium text-slate-800"
+            >
+              راهنمای ستون‌های CSV (الگوی توربین)
+              <span className="text-xs text-slate-500">
+                {showInstructions ? "بستن" : "نمایش"}
+              </span>
+            </button>
+            {showInstructions && (
+              <div className="overflow-x-auto border-t border-slate-100">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-slate-50 text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2 text-right font-medium">#</th>
+                      <th className="px-3 py-2 text-right font-medium">ستون</th>
+                      <th className="px-3 py-2 text-right font-medium">الزامی</th>
+                      <th className="px-3 py-2 text-right font-medium">راهنما</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {importColumns.map((col) => (
+                      <tr key={col.no}>
+                        <td className="px-3 py-2 tabular-nums text-slate-500">
+                          {toPersianDigits(col.no)}
+                        </td>
+                        <td className="px-3 py-2 font-medium text-slate-800">
+                          {col.name}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant={col.required ? "danger" : "muted"}>
+                            {col.required ? "بله" : "خیر"}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-500">
+                          {col.hint || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </Panel>
       )}

@@ -307,6 +307,10 @@ export interface ImportPreviewRow {
 
 export type ProductStatus = "active" | "inactive";
 
+export type ProductType = "single" | "variable";
+
+export type BarcodeType = "CODE128" | "EAN13" | "QR";
+
 export interface CatalogItem {
   id: string;
   name: string;
@@ -356,21 +360,35 @@ export type StockByLocation = Record<LocationId, number>;
 
 export interface Product {
   id: string;
+  productCode?: string;
   name: string;
   sku: string;
   barcode: string;
+  barcodeType?: BarcodeType;
   brandId: string;
   categoryId: string;
+  subCategory?: string;
   unitId: string;
+  productType?: ProductType;
   purchasePrice: number;
   sellPrice: number;
+  consumerPrice?: number;
+  wholesalePrice?: number;
   taxPercent: number;
   priceGroupId: string;
   warrantyId?: string;
   minStock: number;
+  enableStockManagement?: boolean;
+  notForSale?: boolean;
+  onlineEnabled?: boolean;
+  weight?: number;
   stock: StockByLocation;
+  soldUnits?: number;
+  transferredUnits?: number;
+  adjustedUnits?: number;
   variationLabel?: string;
   onlineDescription?: string;
+  description?: string;
   status: ProductStatus;
   imageTone: "teal" | "blue" | "amber" | "rose" | "slate";
 }
